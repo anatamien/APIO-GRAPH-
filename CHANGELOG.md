@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — 2026-12-02
 
 - Add histograms, columns, horizontal bars, area, stem and step plots with per-series appearance, dependency-aware recalculation, undo/redo and full-data export.
 - Add an experimental Rust full-profile diffraction module: TXT/RASX scans, user CIF phases, constrained refinement, optional WPD, cancellable native processing and portable APH results. Scientific assumptions and limitations are documented in [the module guide](docs/15-FULL-PROFILE-ANALYSIS.md).
 - Extend APH document formats to retain the new representations and diffraction results while keeping earlier project formats readable.
 - Address interface audit findings in large data tables, tab accessibility, table controls, Origin navigation and direct symbol insertion.
 - Identify the unsupported CPYUA 4.3668 OPJU profile explicitly and preserve original Origin bytes; this does not add a complete OPJU decoder.
-- These changes are published as source development work. The downloadable 1.3.5 installer is unchanged.
+- The Windows x64 offline installer includes the new Rust module, dependency license notices and Microsoft's offline WebView2 runtime. No additional scientific runtime is required.
 
 ## 1.3.5 — 2026-10-27
 

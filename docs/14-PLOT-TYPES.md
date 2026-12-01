@@ -1,6 +1,6 @@
 # Виды графиков / Plot types
 
-Статус: локальные исходники, ещё не опубликовано в установщике. / Status: source implementation, not yet included in a published installer.
+Входит в APIO GRAPH 1.4.0 для Windows x64. / Included in APIO GRAPH 1.4.0 for Windows x64.
 
 ## Выбор представления
 

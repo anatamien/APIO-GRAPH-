@@ -7,7 +7,7 @@ const productRoot=path.dirname(import.meta.dirname);
 const productRelative=path.relative(root,productRoot).replaceAll('\\','/');
 const prefix=productRelative?productRelative+'/':'';
 const docs=/^docs\/(?:\d{2}-[A-Z-]+|APIO_GRAPH_MASTER|IMPLEMENTATION_GUIDE|ACCEPTANCE_STATUS|USER_GUIDE|THIRD_PARTY_NOTICES)\.md$/;
-const top=new Set(['README.md','README.ru.md','LICENSE','CHANGELOG.md','CONTRIBUTING.md','.editorconfig','.gitattributes','.gitignore','index.html','package.json','pnpm-lock.yaml','tsconfig.json','vite.config.ts','playwright.config.ts','eslint.config.js','public/icon.png']);
+const top=new Set(['README.md','README.ru.md','LICENSE','CHANGELOG.md','CONTRIBUTING.md','CITATION.cff','.editorconfig','.gitattributes','.gitignore','index.html','package.json','pnpm-lock.yaml','tsconfig.json','vite.config.ts','playwright.config.ts','eslint.config.js','public/icon.png']);
 const forbidden=[];
 for(const file of files){
  const rel=file.startsWith(prefix)?file.slice(prefix.length):file;

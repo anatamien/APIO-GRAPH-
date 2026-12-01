@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use APIO GRAPH in your research, please cite this software and specify the version and analysis method."
+type: software
+title: "APIO GRAPH: scientific plotting and data analysis"
+authors:
+  - name: "anatamien"
+    website: "https://github.com/anatamien"
+version: 1.4.0
+date-released: 2026-12-02
+license: GPL-3.0-only
+url: "https://github.com/anatamien/APIO-GRAPH-"
+repository-code: "https://github.com/anatamien/APIO-GRAPH-"
+keywords:
+  - scientific plotting
+  - data analysis
+  - peak fitting
+  - signal processing
+  - powder X-ray diffraction
+  - crystallographic information files

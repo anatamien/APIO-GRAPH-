@@ -20,21 +20,26 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      - run: cargo test --manifest-path src-tauri/xrd-core/Cargo.toml --locked
       - name: Build without local profile paths
         shell: pwsh
         run: |
           $env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=/build-user --remap-path-prefix=$($PWD.Path)=/apio-graph"
           pnpm tauri build --ci --bundles nsis -- --locked
       - name: Prepare download and checksum
+        id: package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release-artifacts | Out-Null
-          Copy-Item -LiteralPath 'src-tauri/target/release/bundle/nsis/APIO GRAPH_1.3.5_x64-setup.exe' -Destination 'release-artifacts/APIO-GRAPH-1.3.5-windows-x64-offline-setup.exe'
-          $artifact = Get-Item -LiteralPath 'release-artifacts/APIO-GRAPH-1.3.5-windows-x64-offline-setup.exe'
+          $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          $artifactName = "APIO-GRAPH-$version-windows-x64-offline-setup.exe"
+          Copy-Item -LiteralPath "src-tauri/target/release/bundle/nsis/APIO GRAPH_${version}_x64-setup.exe" -Destination "release-artifacts/$artifactName"
+          $artifact = Get-Item -LiteralPath "release-artifacts/$artifactName"
           $checksum = (Get-FileHash -LiteralPath $artifact.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -LiteralPath release-artifacts/SHA256SUMS.txt -Encoding utf8 -Value "$checksum  $($artifact.Name)"
+          "artifact=APIO-GRAPH-$version-windows-x64-offline" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
-          name: APIO-GRAPH-1.3.5-windows-x64-offline
+          name: ${{ steps.package.outputs.artifact }}
           path: release-artifacts/
           retention-days: 14
