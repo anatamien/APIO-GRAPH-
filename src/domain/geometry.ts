@@ -1,4 +1,4 @@
-import {uncertaintyBounds} from './uncertainty';
+import {plottedBounds} from './seriesPlots';
 import { scaleLinear } from 'd3-scale';
 import { quadtree } from 'd3-quadtree';
 import type { Anchor, Axis, ProjectDocument, XY, Point, Viewport } from './model';
@@ -11,11 +11,11 @@ export function resolveAnchor(p:ProjectDocument,a:Anchor):XY {
   if(a.mode==='data')return {x:a.x,y:a.y};
   if(a.mode==='page')return {x:a.pageX,y:a.pageY};
   const points=p.datasets.find(d=>d.id===a.datasetId)?.points,index=points?pointIndex(points).get(a.pointId):undefined,pt=index===undefined?undefined:points![index];
-  return {x:pt?.x??a.fallbackX,y:pt?.y??a.fallbackY};
+  const series=a.seriesId?p.series.find(s=>s.id===a.seriesId):p.series.find(s=>s.datasetId===a.datasetId&&s.visible);const raw={x:pt?.x??a.fallbackX,y:pt?.y??a.fallbackY};return series?.plot?.kind==='bars'?{x:raw.y,y:raw.x}:raw;
 }
 export function autoRange(p:ProjectDocument):Viewport {
   let xMin=Infinity,xMax=-Infinity,yMin=Infinity,yMax=-Infinity;
-  const datasets=new Map(p.datasets.map(d=>[d.id,d])),invalid=new Set(p.calculations.filter(c=>c.status!=='valid').map(c=>c.resultDatasetId));for(const s of p.series)if(s.visible&&s.includeInAutoRange&&!invalid.has(s.datasetId)){const d=datasets.get(s.datasetId);if(!d)continue;const b=uncertaintyBounds(d,s);xMin=Math.min(xMin,b.minX);xMax=Math.max(xMax,b.maxX);yMin=Math.min(yMin,b.minY);yMax=Math.max(yMax,b.maxY)}
+  const datasets=new Map(p.datasets.map(d=>[d.id,d])),invalid=new Set(p.calculations.filter(c=>c.status!=='valid').map(c=>c.resultDatasetId));for(const s of p.series)if(s.visible&&s.includeInAutoRange&&!invalid.has(s.datasetId)){const d=datasets.get(s.datasetId);if(!d)continue;const b=plottedBounds(p,d,s);xMin=Math.min(xMin,b.minX);xMax=Math.max(xMax,b.maxX);yMin=Math.min(yMin,b.minY);yMax=Math.max(yMax,b.maxY)}
   if(!Number.isFinite(xMin))return {xMin:0,xMax:10,yMin:0,yMax:10};
   const pad=(a:number,b:number)=>a===b?Math.max(Math.abs(a)*0.05,0.5):(b/2-a/2)*0.1;
   const finite=(n:number)=>Math.max(-Number.MAX_VALUE,Math.min(Number.MAX_VALUE,n));
@@ -71,7 +71,7 @@ export function textRotation(p:ProjectDocument,objectId:string):number {
   return typeof value==='number'&&Number.isFinite(value)?value%360:0;
 }
 export function formatNumber(value:number,a:Axis):string {return a.numberFormat==='fixed'?value.toFixed(a.precision):a.numberFormat==='scientific'?value.toExponential(a.precision):Number(value.toPrecision(8)).toString()}
-export interface Candidate {px:number;py:number;point:Point;datasetId:string;seriesId:string;name:string;row:number}
+export interface Candidate {horizontal?:boolean;px:number;py:number;point:Point;datasetId:string;seriesId:string;name:string;row:number}
 function sourceRow(p:ProjectDocument,datasetId:string,pointId:string,fallback:number):number {
  const rows=p.extensions.sourceRows as Record<string,Record<string,unknown>>|undefined;
  const value=rows?.[datasetId]?.[pointId];return typeof value==='number'&&Number.isInteger(value)&&value>0?value:fallback;
@@ -119,11 +119,11 @@ export function snapIndex(p:ProjectDocument,c:Coordinates){
   const out:{candidate:Candidate;distance:number;order:number;row:number}[]=[];
   const dense:{points:Point[];make:(point:Point)=>Candidate;meta:DenseCandidates;distance:number;order:number}[]=[];
   for(const {s,d,order,index:{tree,xUnit,yUnit,clusters}} of sources){
-   const xa=c.x.invert(x-radius)/xUnit,xb=c.x.invert(x+radius)/xUnit,ya=c.y.invert(y-radius)/yUnit,yb=c.y.invert(y+radius)/yUnit;
+   const horizontal=s.plot?.kind==='bars',xa=(horizontal?c.y.invert(y-radius):c.x.invert(x-radius))/xUnit,xb=(horizontal?c.y.invert(y+radius):c.x.invert(x+radius))/xUnit,ya=(horizontal?c.x.invert(x-radius):c.y.invert(y-radius))/yUnit,yb=(horizontal?c.x.invert(x+radius):c.y.invert(y+radius))/yUnit;
    const left=Math.min(xa,xb),right=Math.max(xa,xb),top=Math.min(ya,yb),bottom=Math.max(ya,yb);
    tree.visit((node,x0,y0,x1,y1)=>{
     if(x0>right||x1<left||y0>bottom||y1<top)return true;
-    if(!node.length){const points=clusters.get(node);if(points){const px=c.x(points[0].x),py=c.y(points[0].y),distance=Math.hypot(px-x,py-y);if(distance<=radius)dense.push({points,distance,order,meta:{points,px,py,seriesId:s.id,datasetId:d.id,name:s.name,rows:p.extensions.sourceRows},make:point=>({px,py,point,datasetId:d.id,seriesId:s.id,name:s.name,row:sourceRow(p,d.id,point.id,(pointIndex(d.points).get(point.id)??0)+1)})});return false}let leaf:typeof node|undefined=node;do{const point=leaf.data,px=c.x(point.x),py=c.y(point.y),distance=Math.hypot(px-x,py-y);if(distance<=radius){const row=(pointIndex(d.points).get(point.id)??0)+1;out.push({candidate:{px,py,point,datasetId:d.id,seriesId:s.id,name:s.name,row:sourceRow(p,d.id,point.id,row)},distance,order,row})}leaf=leaf.next}while(leaf)}return false;
+    if(!node.length){const points=clusters.get(node);if(points){const px=c.x(horizontal?points[0].y:points[0].x),py=c.y(horizontal?points[0].x:points[0].y),distance=Math.hypot(px-x,py-y);if(distance<=radius)dense.push({points,distance,order,meta:{points,px,py,seriesId:s.id,datasetId:d.id,name:s.name,rows:p.extensions.sourceRows},make:point=>({horizontal,px,py,point,datasetId:d.id,seriesId:s.id,name:s.name,row:sourceRow(p,d.id,point.id,(pointIndex(d.points).get(point.id)??0)+1)})});return false}let leaf:typeof node|undefined=node;do{const point=leaf.data,px=c.x(horizontal?point.y:point.x),py=c.y(horizontal?point.x:point.y),distance=Math.hypot(px-x,py-y);if(distance<=radius){const row=(pointIndex(d.points).get(point.id)??0)+1;out.push({candidate:{horizontal,px,py,point,datasetId:d.id,seriesId:s.id,name:s.name,row:sourceRow(p,d.id,point.id,row)},distance,order,row})}leaf=leaf.next}while(leaf)}return false;
    });
   }
   if(dense.length===1&&!out.length){const hit=dense[0];let lists=denseCache.get(hit.points);if(!lists){lists=new Map();denseCache.set(hit.points,lists)}let list=lists.get(hit.meta.seriesId);if(!list){list=lazyCandidates(hit.meta,hit.make);lists.set(hit.meta.seriesId,list)}return list}
@@ -145,4 +145,4 @@ export function snapIndex(p:ProjectDocument,c:Coordinates){
   out.sort((a,b)=>a.distance-b.distance||a.order-b.order||a.row-b.row);return out.map(v=>v.candidate);
  };
 }
-export function pointAnchor(a:Candidate):Anchor{return {mode:'point',datasetId:a.datasetId,pointId:a.point.id,fallbackX:a.point.x,fallbackY:a.point.y,offsetXpx:0,offsetYpx:0}}
+export function pointAnchor(a:Candidate):Anchor{return {mode:'point',...(a.horizontal?{seriesId:a.seriesId}:{}),datasetId:a.datasetId,pointId:a.point.id,fallbackX:a.point.x,fallbackY:a.point.y,offsetXpx:0,offsetYpx:0}}

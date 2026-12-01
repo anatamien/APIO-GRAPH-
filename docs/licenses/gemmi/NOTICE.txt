@@ -1,0 +1,8 @@
+Gemmi 0.7.5
+Copyright 2019 Global Phasing Ltd.
+MPL-2.0
+https://github.com/project-gemmi/gemmi/tree/v0.7.5
+
+APIO uses the derived neutral-atom coefficient table src-tauri/xrd-core/src/it92.tsv.
+Source: include/gemmi/it92.hpp; International Tables for Crystallography, Volume C (1992).
+The derived table remains available in source under MPL-2.0.

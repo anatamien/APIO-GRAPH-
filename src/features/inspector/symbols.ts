@@ -1,5 +1,6 @@
 export const SYMBOLS_EVENT='apio:show-symbols';
 export const showSymbols=()=>window.dispatchEvent(new Event(SYMBOLS_EVENT));
+export const showSymbolsFor=(input:HTMLInputElement|HTMLTextAreaElement)=>window.dispatchEvent(new CustomEvent(SYMBOLS_EVENT,{detail:{input,start:input.selectionStart??input.value.length,end:input.selectionEnd??input.value.length}}));
 export type SymbolGroup='greek'|'math'|'units'|'arrows';
 export interface ScientificSymbol {value:string;ru:string;en:string;group:SymbolGroup}
 const greekRu=['альфа','бета','гамма','дельта','эпсилон','дзета','эта','тета','йота','каппа','лямбда','мю','ню','кси','омикрон','пи','ро','сигма','тау','ипсилон','фи','хи','пси','омега'];

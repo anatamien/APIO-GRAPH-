@@ -24,7 +24,8 @@ export function resolvePage(model:OriginModel,id:string):PageResolution{
   if(unsupported){issues.push({nodeId:layer.id,code:'ORIGIN_LAYER_UNSUPPORTED'});continue}
   for(const curve of index.children.get(layer.id)??[]){if(curve.kind!=='curve')continue;const rel=index.links.get(curve.id),x=rel?.get('x'),y=rel?.get('y');
    if(!x||!y||!index.columns.has(x)||!index.columns.has(y)){issues.push({nodeId:curve.id,code:'ORIGIN_XY_UNRESOLVED'});continue}
-   if(![200,201,202].includes(Number(curve.properties.plotType))||![0,1,8,9,11,12,13,14].includes(Number(curve.properties.lineConnect??1))){issues.push({nodeId:curve.id,code:'ORIGIN_PLOT_UNSUPPORTED'});continue}
+   if(![200,201,202,203,204,215].includes(Number(curve.properties.plotType))||![0,1,8,9,11,12,13,14].includes(Number(curve.properties.lineConnect??1))){issues.push({nodeId:curve.id,code:'ORIGIN_PLOT_UNSUPPORTED'});continue}
+   if([203,204,215].includes(Number(curve.properties.plotType)))issues.push({nodeId:curve.id,code:'ORIGIN_PLOT_STYLE_APPROXIMATION'});
    links.push({curveId:curve.id,layerId:layer.id,x,y});
   }
  }

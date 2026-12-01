@@ -5,7 +5,7 @@ import {applyCalculationPatches,createRecomputeJob,type RecomputeJob,type Numeri
 import {dependencyIndex} from '../../domain/dependencies';
 import {peakFromBuffer} from './signalBuffer';
 import type {PeakMeasurement} from '../../domain/signalTypes';
-export type AnalysisRequest = { type: 'preview'; kind: CalculationKind; points: readonly XY[]; parameters: Record<string, unknown>;reference?:readonly XY[] } | { type: 'recompute'; project: ProjectDocument; targets?:readonly string[] };
+export type AnalysisRequest = { type: 'preview'; kind: CalculationKind; points: readonly XY[]; parameters: Record<string, unknown>;reference?:readonly XY[] } | { type: 'recompute'; project: ProjectDocument; targets?:readonly string[];exact?:boolean };
 export type WorkerRequest = (Extract<AnalysisRequest,{type:'preview'}> & { requestId: number })|{type:'recompute';requestId:number;job:RecomputeJob}|{type:'preview';requestId:number;kind:CalculationKind;parameters:Record<string,unknown>;coordinates:Float64Array;referenceCoordinates?:Float64Array};
 export type WorkerSuccess = { requestId: number; type: 'preview'; result: CalculationResult } | { requestId: number; type: 'recompute'; project: ProjectDocument; patches?:CalculationPatch[] };
 export type WorkerResponse = WorkerSuccess | {requestId:number;type:'recomputed';patches:NumericPatch[]} | {requestId:number;type:'preview-packed';coordinates:Float64Array;companion?:Float64Array;peaks?:Float64Array;plot?:{baseline?:Float64Array;corrected?:Float64Array;fit?:Float64Array;source?:Float64Array};summary:CalculationResult['summary'];data?:CalculationResult['data'];outputs?:{output:'component'|'residual'|'baseline';componentIndex?:number;coordinates:Float64Array}[]} | { requestId: number; type: 'error'; code: string; details: Record<string, number | string> };
@@ -19,11 +19,16 @@ export interface AnalysisWorker {
 }
 export class AnalysisWorkerClient {
   private generation = 0;
+  private nativeCancel?:()=>void;
   private active?: { worker: AnalysisWorker; requestId: number; reject: (error: Error) => void };
   constructor(private readonly factory: () => AnalysisWorker = () => new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })) {}
   run(request: AnalysisRequest): Promise<WorkerSuccess> {
     this.cancel();
     const requestId = ++this.generation;
+    if(request.type==='recompute'&&!request.exact&&request.project.calculations.some(c=>c.kind==='xrd-fit')){
+      const controller=new AbortController();this.nativeCancel=()=>controller.abort();
+      return import('./xrd/recompute').then(({recomputeWithXrd})=>recomputeWithXrd(request.project,request.targets,controller.signal,this.factory)).then(patches=>{if(controller.signal.aborted)throw new DOMException('Cancelled','AbortError');return {requestId,type:'recompute' as const,project:applyCalculationPatches(request.project,request.project,patches),patches}}).finally(()=>{if(this.generation===requestId)this.nativeCancel=undefined});
+    }
     return new Promise((resolve, reject) => {
       let worker: AnalysisWorker;
       try { worker = this.factory(); }
@@ -72,7 +77,7 @@ export class AnalysisWorkerClient {
       worker.onerror = event => { event.preventDefault?.(); finish(undefined, new MathError('MATH_WORKER_FAILURE')); };
       try {
         if(request.type==='recompute'){
-          const job=createRecomputeJob(request.project,request.targets),transfer=[...job.sources.map(d=>d.coordinates.buffer),...job.previous.map(d=>d.x.buffer)];
+          const job=createRecomputeJob(request.project,request.targets,request.exact),transfer=[...job.sources.map(d=>d.coordinates.buffer),...job.previous.map(d=>d.x.buffer)];
           worker.postMessage({type:'recompute',requestId,job},transfer);
         }
         else if(request.type==='preview'&&(request.points.length>10000||(request.reference?.length??0)>10000)){const coordinates=packCoordinates(request.points),referenceCoordinates=request.reference?packCoordinates(request.reference):undefined;worker.postMessage({type:'preview',kind:request.kind,parameters:request.parameters,requestId,coordinates,referenceCoordinates},[coordinates.buffer,...(referenceCoordinates?[referenceCoordinates.buffer]:[])])}
@@ -83,6 +88,7 @@ export class AnalysisWorkerClient {
   }
   cancel(): void {
     this.generation++;
+    this.nativeCancel?.();this.nativeCancel=undefined;
     if (!this.active) return;
     const { worker, reject } = this.active;
     this.active = undefined;

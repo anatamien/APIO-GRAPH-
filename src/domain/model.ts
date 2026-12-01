@@ -7,18 +7,19 @@ export interface XY { x: number; y: number }
 export interface Point extends XY { id: ID;errorX?:number;errorY?:number }
 export interface UncertaintyAxis {mode:'none'|'per-point'|'constant';value?:number}
 export interface ErrorBarStyle {x:boolean;y:boolean;capSizePt:number;widthPt:number;color:string}
-export type Anchor = { mode: 'data'; x: number; y: number } | { mode: 'page'; pageX: number; pageY: number } | { mode: 'point'; datasetId: ID; pointId: ID; fallbackX: number; fallbackY: number; offsetXpx: number; offsetYpx: number };
+export type Anchor = { mode: 'data'; x: number; y: number } | { mode: 'page'; pageX: number; pageY: number } | { mode: 'point'; seriesId?:ID; datasetId: ID; pointId: ID; fallbackX: number; fallbackY: number; offsetXpx: number; offsetYpx: number };
 export type Dash = 'solid' | 'dash' | 'dot' | 'dash-dot';
 export type Marker = 'circle' | 'square' | 'triangle' | 'diamond' | 'cross' | 'plus';
 export interface Axis { label: string; unit: string; scale: 'linear'; mode: 'auto' | 'manual'; min: number; max: number; tickMode: 'auto' | 'manual'; tickStep: number; tickOrigin: number; minorDivisions: number; grid: boolean; numberFormat: 'auto' | 'fixed' | 'scientific'; precision: number; strokeWidthPt: number; labelSizePt: number }
 export interface Dataset {uncertainty?:{x:UncertaintyAxis;y:UncertaintyAxis}; id: ID; name: string; role: 'raw' | 'derived'; source: { kind: 'import' | 'clipboard' | 'manual' | 'calculation'; displayName?: string; calculationId?: ID }; points: Point[] }
 export interface SeriesStyle { stroke: string; strokeWidthPt: number; opacity: number; dash: Dash; markerShape: Marker; markerSizePt: number; markerFill: string; markerStroke: string; markerVisible: boolean }
-export interface Series {uncertainty?:{x:UncertaintyAxis;y:UncertaintyAxis};errorBars?:ErrorBarStyle; id: ID; datasetId: ID; name: string; visible: boolean; includeInAutoRange: boolean; order: number; mode: 'line' | 'points' | 'line-points'; style: SeriesStyle }
+export interface SeriesPlot {kind:'columns'|'bars'|'area'|'stem'|'step'|'histogram';baseline?:number;width?:number;fill?:string;fillOpacity?:number;step?:'before'|'after'|'middle'}
+export interface Series {plot?:SeriesPlot;uncertainty?:{x:UncertaintyAxis;y:UncertaintyAxis};errorBars?:ErrorBarStyle; id: ID; datasetId: ID; name: string; visible: boolean; includeInAutoRange: boolean; order: number; mode: 'line' | 'points' | 'line-points'; style: SeriesStyle }
 export type ObjectType = 'text' | 'segment' | 'line' | 'arrow' | 'callout' | 'rectangle' | 'range-x' | 'range-y' | 'marker' | 'table';
 export interface TextPart { text: string; baseline: 'normal' | 'sub' | 'super'; bold: boolean; italic: boolean }
 export interface ObjectStyle { stroke: string; strokeWidthPt: number; dash: Dash; strokeOpacity: number; fill: string; fillOpacity: number; fontSizePt: number; fontFamily: 'Courier New'; arrowHead: 'none' | 'start' | 'end' | 'both'; markerShape: Marker; markerSizePt: number }
 export interface DrawObject { table?:DiagramTable; id: ID; type: ObjectType; name: string; anchors: Anchor[]; geometry: { directionX?: number; directionY?: number; widthPx?:number;heightPx?:number }; text: TextPart[]; style: ObjectStyle; zIndex: number; visible: boolean; locked: boolean }
-export type CalculationKind = 'linear-fit' | 'polynomial-fit' | 'exponential-fit' | 'power-fit' | 'savitzky-golay' | 'moving-average' | 'derivative' | 'integral' | 'interpolation' | 'statistics' | 'baseline' | 'peaks' | 'area' | 'peak-fit' | 'peak-fit-output';
+export type CalculationKind = 'linear-fit' | 'polynomial-fit' | 'exponential-fit' | 'power-fit' | 'savitzky-golay' | 'moving-average' | 'derivative' | 'integral' | 'interpolation' | 'statistics' | 'baseline' | 'peaks' | 'area' | 'peak-fit' | 'peak-fit-output' | 'histogram' | 'xrd-fit' | 'xrd-output';
 export interface Calculation { id: ID; kind: CalculationKind; sourceDatasetIds: ID[]; resultDatasetId: ID | null; parameters: Record<string, unknown>; algorithmVersion: number; status: 'valid' | 'outdated' | 'invalid'; summary: Record<string, string | number | boolean | null>; data?:ScientificData; display?:CalculationDisplay }
 export const PROJECT_SCHEMA_VERSION='1.1.0';
 /** Feature writers may upgrade a schema, never downgrade an existing document. */

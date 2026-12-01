@@ -3,6 +3,7 @@ mod origin;
 mod storage;
 mod stored_zip;
 mod workspace;
+mod xrd;
 
 use commands::FileAccess;
 use std::path::PathBuf;
@@ -17,6 +18,10 @@ fn workspace_file(path: &std::path::Path) -> bool {
 }
 
 pub fn run() {
+    if std::env::args_os().nth(1).is_some_and(|s|s=="--apio-xrd-worker") {
+        if let Err(error)=apio_xrd::serve(){println!("E{error:#}");std::process::exit(1)}
+        return;
+    }
     let access = FileAccess::default();
     if let Ok(mut pending) = access.pending.lock() {
         pending.extend(
@@ -28,6 +33,7 @@ pub fn run() {
     }
     let app = tauri::Builder::default()
         .manage(access)
+        .manage(xrd::XrdStore::default())
         .manage(origin::broker::OriginStore::default())
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(|window, event| {
@@ -61,6 +67,10 @@ pub fn run() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
+            xrd::xrd_start,
+            xrd::xrd_poll,
+            xrd::xrd_result,
+            xrd::xrd_cancel,
             commands::open_file,
             commands::initial_file,
             commands::read_dropped_file,

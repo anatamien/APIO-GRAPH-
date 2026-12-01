@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-xrd-result"
+description = "Enables the xrd_result command without any pre-configured scope."
+commands.allow = ["xrd_result"]
+
+[[permission]]
+identifier = "deny-xrd-result"
+description = "Denies the xrd_result command without any pre-configured scope."
+commands.deny = ["xrd_result"]

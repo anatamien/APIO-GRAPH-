@@ -38,7 +38,7 @@ export function datasetUnits(p:ProjectDocument,datasetId:string):{x:string;y:str
  if(cached&&cached.x===p.axes.x.unit&&cached.y===p.axes.y.unit&&cached.source===p.extensions.datasetUnits)return cached.values.get(datasetId)??{x:p.axes.x.unit,y:p.axes.y.unit};
  const units=new Map<string,{x:string;y:string}>();
  for(const d of p.datasets)if(d.role==='raw')units.set(d.id,(p.extensions.datasetUnits as Record<string,{x:string;y:string}>|undefined)?.[d.id]??{x:p.axes.x.unit,y:p.axes.y.unit});
- for(const c of index.order){const source=units.get(c.sourceDatasetIds[0])??{x:p.axes.x.unit,y:p.axes.y.unit};if(c.resultDatasetId)units.set(c.resultDatasetId,c.kind==='derivative'?{x:source.x,y:`${source.y||'Y'}/${source.x||'X'}`}:source)}
+ for(const c of index.order){const source=units.get(c.sourceDatasetIds[0])??{x:p.axes.x.unit,y:p.axes.y.unit},fieldUnit=c.parameters.field==='x'?source.x:source.y;if(c.resultDatasetId)units.set(c.resultDatasetId,c.kind==='histogram'?{x:fieldUnit,y:c.parameters.normalization==='density'&&fieldUnit?`1/(${fieldUnit})`:''}:c.kind==='derivative'?{x:source.x,y:`${source.y||'Y'}/${source.x||'X'}`}:source)}
  unitIndexes.set(index,{x:p.axes.x.unit,y:p.axes.y.unit,source:p.extensions.datasetUnits,values:units});return units.get(datasetId)??{x:p.axes.x.unit,y:p.axes.y.unit};
 }
 export function dependentCalculations(index:DependencyIndex,datasetIds:Iterable<string>):Set<string>{
@@ -75,10 +75,10 @@ export function removalPlan(p:ProjectDocument,key:DataNodeKey):RemovalPlan{
 export function removeDataNode(p:ProjectDocument,key:DataNodeKey,confirmed=false,coordinates?:Coordinates):ProjectDocument{
  const plan=removalPlan(p,key);if(!plan.datasets.size&&!plan.calculations.size&&!plan.series.size)return p;
  if(!confirmed&&(plan.calculations.size||plan.linked))throw new Error('DATA_HAS_DEPENDENCIES');
- const detach=(a:ProjectDocument['legend']['anchor'])=>a.mode==='point'&&plan.datasets.has(a.datasetId)?detachAnchor(p,a,coordinates):a;
+ const detach=(a:ProjectDocument['legend']['anchor'])=>a.mode==='point'&&(plan.datasets.has(a.datasetId)||!!a.seriesId&&plan.series.has(a.seriesId))?detachAnchor(p,a,coordinates):a;
  const clean=(key:string,ids:Set<string>)=>{const old=p.extensions[key];return old&&typeof old==='object'&&!Array.isArray(old)?Object.fromEntries(Object.entries(old).filter(([id])=>!ids.has(id))):old};
  return {...p,datasets:plan.datasets.size?p.datasets.filter(d=>!plan.datasets.has(d.id)):p.datasets,series:p.series.filter(s=>!plan.series.has(s.id)),calculations:p.calculations.filter(c=>!plan.calculations.has(c.id)).map(c=>{
   const old=c.parameters.sourceSeriesIds;if(!Array.isArray(old)||!old.some(id=>plan.series.has(id)))return c;
   return {...c,parameters:{...c.parameters,sourceSeriesIds:old.filter(id=>!plan.series.has(id))}};
- }),objects:p.objects.map(o=>o.anchors.some(a=>a.mode==='point'&&plan.datasets.has(a.datasetId))?{...o,anchors:o.anchors.map(detach)}:o),legend:{...p.legend,anchor:detach(p.legend.anchor)},extensions:{...p.extensions,...(p.extensions.seriesMarkers?{seriesMarkers:clean('seriesMarkers',plan.series)}:{}),...(p.extensions.sourceRows?{sourceRows:clean('sourceRows',plan.datasets)}:{})}};
+ }),objects:p.objects.map(o=>o.anchors.some(a=>a.mode==='point'&&(plan.datasets.has(a.datasetId)||!!a.seriesId&&plan.series.has(a.seriesId)))?{...o,anchors:o.anchors.map(detach)}:o),legend:{...p.legend,anchor:detach(p.legend.anchor)},extensions:{...p.extensions,...(p.extensions.seriesMarkers?{seriesMarkers:clean('seriesMarkers',plan.series)}:{}),...(p.extensions.sourceRows?{sourceRows:clean('sourceRows',plan.datasets)}:{})}};
 }

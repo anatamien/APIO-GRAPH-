@@ -5,6 +5,10 @@
   "local": true,
   "windows": ["main"],
   "permissions": [
+    "allow-xrd-start",
+    "allow-xrd-poll",
+    "allow-xrd-result",
+    "allow-xrd-cancel",
     "allow-open-file",
     "allow-initial-file",
     "allow-read-dropped-file",

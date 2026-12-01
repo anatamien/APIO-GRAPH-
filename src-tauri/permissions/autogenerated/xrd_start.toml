@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-xrd-start"
+description = "Enables the xrd_start command without any pre-configured scope."
+commands.allow = ["xrd_start"]
+
+[[permission]]
+identifier = "deny-xrd-start"
+description = "Denies the xrd_start command without any pre-configured scope."
+commands.deny = ["xrd_start"]

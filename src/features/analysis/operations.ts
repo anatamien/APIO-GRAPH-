@@ -1,3 +1,4 @@
+import {histogram} from '../../domain/math/histogram';
 import {fitPeaks,peakFitOutput,type PeakFitData} from '../../domain/math/peakFit';
 import { id, makeSeries, PROJECT_SCHEMA_VERSION, schemaAtLeast, type Anchor, type Calculation, type CalculationKind, type Dataset, type Point, type ProjectDocument } from '../../domain/model';
 import { calculate, MathError, type CalculationResult, type XY } from '../../domain/math';
@@ -5,12 +6,14 @@ import {dependencyIndex,datasetUnits} from '../../domain/dependencies';
 import {baseline,findSignalPeaks,integrateSignal} from '../../domain/math/signals';
 
 export function calculatePreview(kind: CalculationKind, points: readonly XY[], parameters: Record<string, unknown>,reference?:readonly XY[]): CalculationResult {
+  if(kind==='xrd-fit'||kind==='xrd-output')throw new MathError('XRD_NATIVE_REQUIRED');
   let selected = points;
   if (parameters.rowRange !== undefined) {
     const rows = parameters.rowRange;
     if (!Array.isArray(rows) || rows.length !== 2 || rows.some(n => typeof n !== 'number' || !Number.isInteger(n)) || rows[0] < 1 || rows[1] < rows[0] || rows[1] > points.length) throw new MathError('MATH_ROW_RANGE');
     selected = points.slice(rows[0] - 1, rows[1]);
   }
+  if(kind==='histogram')return histogram(selected,parameters);
   if(kind==='peak-fit')return fitPeaks(selected,parameters);
   if(kind==='peak-fit-output'){const fit=parameters.fit as PeakFitData;if(!fit||fit.version!==1)throw new MathError('PEAK_FIT_RESULT_MISSING');if(parameters.output==='all')return{points:peakFitOutput(selected,fit,'sum'),summary:{n:fit.n,sse:fit.sse,rmse:fit.rmse,rSquared:fit.rSquared,iterations:fit.iterations,conditionEstimate:fit.condition,method:fit.method,parameterUncertainty:'not-estimated-no-noise-model'},data:{peakFit:fit},outputs:[...fit.components.map((_,componentIndex)=>({output:'component' as const,componentIndex,points:peakFitOutput(selected,fit,'component',componentIndex)})),{output:'residual',points:peakFitOutput(selected,fit,'residual')},...(fit.baseline.mode!=='none'?[{output:'baseline' as const,points:peakFitOutput(selected,fit,'baseline')}]:[])]};if(!['component','residual','baseline'].includes(String(parameters.output)))throw new MathError('PEAK_FIT_COMPONENT');return{points:peakFitOutput(selected,fit,parameters.output as 'component'|'residual'|'baseline',Number(parameters.componentIndex??0)),summary:{n:fit.n}}}
   if(kind==='baseline')return baseline(selected,parameters);
@@ -43,8 +46,9 @@ export function addCalculation(project: ProjectDocument, sourceSeriesId: string,
   const series = makeSeries(derived.id, name, project.series.length);
   series.mode = 'line';
   series.style.markerVisible = false;
+  if(kind==='histogram')series.plot={kind:'histogram'};
   if(kind==='baseline'&&parameters.output==='baseline')series.style.dash='dash';
-  return { ...project,schemaVersion:schemaAtLeast(project.schemaVersion,kind==='peak-fit'?'1.3.0':PROJECT_SCHEMA_VERSION), calculations: [...project.calculations, calculation], datasets: [...project.datasets, derived], series: [...project.series, series] };
+  return { ...project,schemaVersion:schemaAtLeast(project.schemaVersion,kind==='histogram'?'1.4.0':kind==='peak-fit'?'1.3.0':PROJECT_SCHEMA_VERSION), calculations: [...project.calculations, calculation], datasets: [...project.datasets, derived], series: [...project.series, series] };
 }
 
 function preservePointIds(previous: readonly Point[], points: readonly XY[], kind: CalculationKind): Point[] {

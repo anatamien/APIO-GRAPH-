@@ -31,6 +31,9 @@ For some 2D plotting and analysis tasks, APIO GRAPH may serve as a free, open-so
 
 ## Features
 
+- **In development: Rust full-profile diffraction** — user CIF phases, TXT/RASX scans, constrained structural refinement, optional WPD, native cancellation and portable APH results. [Usage and scientific limits](docs/15-FULL-PROFILE-ANALYSIS.md).
+
+- **In development: plot types** — histograms, columns, horizontal bars, area, stem and step plots, with independent series settings, recalculation and export. These additions are in the source checkout; the downloadable 1.3.5 installer is unchanged. [Usage and limits](docs/14-PLOT-TYPES.md).
 - **1.3.5 document workflow**: marquee selection and shared object movement, mixed-object edge/center and equal-gap guides, double-click drawing properties, safe cell-range Delete and unbounded blank-sheet navigation with F9.
 
 - **Data and results**: source/derived dependencies, editable processing parameters and targeted recalculation with independent curve styles.

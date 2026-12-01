@@ -9,6 +9,13 @@ function header(signature='CPYA 4,3168 226 W64 #',version=9.300226){
 }
 
 describe('Origin format boundaries',()=>{
+ it('recognizes compressed OPJU without interpreting it as an OPJ frame',()=>{
+  for(const build of [3668,9999]){
+   const bytes=new Uint8Array([...new TextEncoder().encode(`CPYUA 4.${build} 178\n`),0x80,0x33,0x01,0x02,0x03,0x0a]),original=bytes.slice();
+   expect(detectOrigin(bytes)).toMatchObject({family:'opju',build,version:null,canDecode:false,reason:'COMPRESSED_OPJU_UNSUPPORTED'});
+   expect(bytes).toEqual(original);
+  }
+ });
  it('admits only the inspected legacy profile and does not infer support from a filename',()=>{
   const bytes=header(),copy=bytes.slice();
   expect(detectOrigin(bytes)).toMatchObject({family:'opj',build:3168,version:9.300226,canDecode:true});

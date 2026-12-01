@@ -92,7 +92,7 @@ pub fn validate(bytes: &[u8]) -> Result<(), String> {
     if required.len() > 8
         || required
             .iter()
-            .any(|v| !matches!(v.as_str(), Some("graph-1.1" | "graph-1.2" | "graph-1.3" | "points-1" | "points-2" | "origin-oim-1")))
+            .any(|v| !matches!(v.as_str(), Some("graph-1.1" | "graph-1.2" | "graph-1.3" | "graph-1.4" | "graph-1.5" | "points-1" | "points-2" | "origin-oim-1")))
     {
         return Err("WORKSPACE_NEWER_READER".into());
     }

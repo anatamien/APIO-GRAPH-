@@ -12,6 +12,7 @@ import { parseNumber } from '../import/parser'
 import type { ParseOptions } from '../import/parser'
 import {Check} from '../../app/controls'
 import {seriesByDataset} from '../../domain/dependencies'
+import {virtualRows} from './virtualRows'
 
 addTranslations({
   'table.firstPoint':['Добавить первую точку','Add first point'], 'table.pasteValues':['Вставить значения','Paste values'],
@@ -69,6 +70,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
   const [rowDraft,setRowDraft]=useState<{datasetId?:string;x:string;y:string}|null>(initialManual?{x:'',y:''}:null)
   const [showErrors,setShowErrors]=useState<boolean|null>(null)
   const [tableHeight,setTableHeight]=useState(viewportHeight)
+  const [headerHeight,setHeaderHeight]=useState(rowHeight)
   const [selectedPointId, setSelectedPointId] = useState('')
   const [selectedField, setSelectedField] = useState<PointField>('x')
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -90,9 +92,10 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
   const indices=useMemo(()=>pointIndex(points),[points])
   const selectedIndex=indices.get(selectedPointId)
   const selected = selectedIndex===undefined?undefined:points[selectedIndex]
-  const first = Math.max(0, Math.min(Math.max(0, points.length - 1), Math.floor(scrollTop / rowHeight) - 4))
-  const last = Math.min(points.length, first + Math.ceil(tableHeight / rowHeight) + 8)
-  useEffect(()=>{const node=scroller.current;if(!node)return;const observer=new ResizeObserver(()=>setTableHeight(node.clientHeight));observer.observe(node);return()=>observer.disconnect()},[])
+  const rows=virtualRows(points.length,rowHeight,tableHeight,scrollTop,headerHeight)
+  const {first,last}=rows
+  useEffect(()=>{const node=scroller.current;if(!node)return;const header=node.querySelector('thead');const measure=()=>{setTableHeight(node.clientHeight);setHeaderHeight(header?.getBoundingClientRect().height??rowHeight)};const observer=new ResizeObserver(measure);observer.observe(node);if(header)observer.observe(header);measure();return()=>observer.disconnect()},[])
+  const revealRow=(index:number,count=points.length)=>{const node=scroller.current;if(!node)return;node.scrollTop=virtualRows(count,rowHeight,tableHeight,0,headerHeight).scrollForRow(index);setScrollTop(node.scrollTop)}
   const cancelRow=()=>{setRowDraft(null);setNewSeriesDraft(false);setError('')}
   let draftValid=false
   if(rowDraft)try{parseNumber(rowDraft.x,decimal);parseNumber(rowDraft.y,decimal);draftValid=true}catch{/* Incomplete drafts never enter the document. */}
@@ -147,7 +150,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
       return editPoint(next,target.id,pointId,xy)
     })
     if(created)setSeriesId(created);setNewSeriesDraft(false);setRowDraft(null);setSelectedPointId(created?'':pointId);setError('')
-    if(scroller.current){scroller.current.scrollTop=Math.max(0,points.length*rowHeight-tableHeight/2);setScrollTop(scroller.current.scrollTop)}
+    revealRow(points.length,points.length+1)
   }
   const addRow = (duplicate = false) => {
     if (derived) return
@@ -167,7 +170,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     setSelectedPointId(pointId)
     setEditing(null)
     const index = duplicate ? points.findIndex(point => point.id === selected?.id) + 1 : points.length
-    if (scroller.current) { scroller.current.scrollTop = Math.max(0, index * rowHeight - viewportHeight / 2); setScrollTop(scroller.current.scrollTop) }
+    revealRow(index,points.length+1)
   }
   const removeRow = () => {
     if (derived) return
@@ -268,14 +271,14 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     {derived ? <p className="muted data-help">{t('table.derivedReadOnly')}</p>:<p className="muted data-help">{t('table.editHint')}</p>}
     {rowDraft&&<div className="data-row-draft" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancelRow()}if(e.key==='Enter'){e.preventDefault();e.stopPropagation();commitRow()}}}>{newSeriesDraft&&<small className="muted">{t('table.draftHint')}</small>}<div className="draft-coordinates"><label className="field">X<input autoFocus aria-label={t('table.newX')} value={rowDraft.x} spellCheck={false} onChange={e=>setRowDraft({...rowDraft,x:e.target.value})}/></label><label className="field">Y<input aria-label={t('table.newY')} value={rowDraft.y} spellCheck={false} onChange={e=>setRowDraft({...rowDraft,y:e.target.value})}/></label></div><div className="row"><button type="button" onClick={cancelRow}>{t('cancel')}</button><button type="button" className="primary" disabled={!draftValid} onClick={commitRow}>{t('table.commitRow')}</button></div></div>}
     {error && <p className="error" role="alert">{error}</p>}
-    <div ref={scroller} className="table-scroll data-grid" tabIndex={0} aria-label={t('table.data')} onScroll={event => setScrollTop(event.currentTarget.scrollTop)}>
-      <table aria-label={t('table.data')} aria-rowcount={points.length + 1} style={{ width: '100%', tableLayout: 'fixed' }}><thead style={{ position: 'sticky', top: 0, zIndex: 1 }}><tr style={{ height: rowHeight }}><th style={{ width: 66 }}>{t('table.row')}</th><th>X</th><th>Y</th>{errorsVisible&&<><th>ΔX</th><th>ΔY</th></>}</tr></thead><tbody>
-        {first > 0 && <tr aria-hidden="true" style={{ height: first * rowHeight }}><td colSpan={errorsVisible?5:3} style={{ padding: 0, border: 0 }} /></tr>}
+    <div ref={scroller} className="table-scroll data-grid" tabIndex={0} aria-label={t('table.data')} onScroll={event => setScrollTop(event.currentTarget.scrollTop)} onKeyDown={event=>{if(!(event.ctrlKey||event.metaKey)||!['Home','End'].includes(event.key)||(event.target as HTMLElement).closest('input,textarea'))return;event.preventDefault();event.stopPropagation();revealRow(event.key==='End'?points.length-1:0)}}>
+      <table aria-label={t('table.data')} aria-rowcount={points.length + 1} style={{ width: '100%', tableLayout: 'fixed' }}><thead style={{ position: 'sticky', top: 0, zIndex: 1 }}><tr style={{ height: rowHeight }}><th style={{ width: 66 }}>{t('table.row')}</th><th>X</th><th>Y</th>{errorsVisible&&<><th>ΔX</th><th>ΔY</th></>}</tr></thead><tbody style={{transform:rows.shift?`translateY(${rows.shift}px)`:undefined}}>
+        {rows.before > 0 && <tr aria-hidden="true" style={{ height: rows.before }}><td colSpan={errorsVisible?5:3} style={{ padding: 0, border: 0 }} /></tr>}
         {points.slice(first, last).map((point, offset) => {
           const index = first + offset
           return <tr key={point.id} data-point-id={point.id} aria-rowindex={index + 2} aria-selected={selected?.id === point.id} style={{ height: rowHeight }} className={selected?.id === point.id ? 'selected-row' : undefined}><th scope="row"><button type="button" aria-label={`${t('table.selectRow')} ${index + 1}`} onClick={() => setSelectedPointId(point.id)}>{index + 1}</button></th><td>{cell(point.id, 'x', point.x, index)}</td><td>{cell(point.id, 'y', point.y, index)}</td>{errorsVisible&&<><td>{cell(point.id,'errorX',point.errorX,index)}</td><td>{cell(point.id,'errorY',point.errorY,index)}</td></>}</tr>
         })}
-        {last < points.length && <tr aria-hidden="true" style={{ height: (points.length - last) * rowHeight }}><td colSpan={errorsVisible?5:3} style={{ padding: 0, border: 0 }} /></tr>}
+        {rows.after > 0 && <tr aria-hidden="true" style={{ height: rows.after }}><td colSpan={errorsVisible?5:3} style={{ padding: 0, border: 0 }} /></tr>}
       </tbody></table>
       {!points.length && !rowDraft&&<div className="data-empty"><strong>{t('table.emptyTitle')}</strong><p>{t('table.emptyHint')}</p><button type="button" onClick={()=>addRow()}>{t('table.firstPoint')}</button><button type="button" onClick={()=>openPaste('')}>{t('table.pasteValues')}</button></div>}
     </div>

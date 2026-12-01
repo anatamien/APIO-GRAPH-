@@ -29,8 +29,8 @@ export function recomputeIds(p:ProjectDocument,targets?:readonly string[]):Set<s
  for(let i=0;i<queue.length;i++)for(const source of index.calculations.get(queue[i])!.sourceDatasetIds){const parent=index.producers.get(source);if(parent&&parent.status!=='valid'&&!chosen.has(parent.id)){chosen.add(parent.id);queue.push(parent.id)}}
  return chosen;
 }
-export function createRecomputeJob(p:ProjectDocument,targets?:readonly string[]):RecomputeJob{
- const index=dependencyIndex(p),chosen=recomputeIds(p,targets),calculations=index.order.filter(c=>chosen.has(c.id)),neededFits=new Set(calculations.filter(c=>c.kind==='peak-fit-output').map(c=>String(c.parameters.masterCalculationId)));
+export function createRecomputeJob(p:ProjectDocument,targets?:readonly string[],exact=false):RecomputeJob{
+ const index=dependencyIndex(p),chosen=exact?new Set(targets):recomputeIds(p,targets),calculations=index.order.filter(c=>chosen.has(c.id)),neededFits=new Set(calculations.filter(c=>c.kind==='peak-fit-output').map(c=>String(c.parameters.masterCalculationId)));
  const external=new Set<string>();
  for(const c of calculations)for(const [at,source]of c.sourceDatasetIds.entries())if(!(c.kind==='peak-fit-output'&&at===0)&&!chosen.has(index.producers.get(source)?.id??''))external.add(source);
  const anchors=[...p.objects.flatMap(o=>o.anchors),p.legend.anchor];
@@ -90,7 +90,7 @@ export function calculationInputsUnchanged(current:ProjectDocument,snapshot:Proj
  if(current.axes.x.unit!==snapshot.axes.x.unit||current.axes.y.unit!==snapshot.axes.y.unit||current.calculations.length!==snapshot.calculations.length)return false;
  const index=dependencyIndex(current);
  if(current.calculations!==snapshot.calculations){const metadata=new Set(['sourceSeriesIds','sourceUnits','resultName','calculatedAt','lastAttemptAt']);for(const old of snapshot.calculations){const next=index.calculations.get(old.id);if(!next||next.kind!==old.kind||next.algorithmVersion!==old.algorithmVersion||next.sourceDatasetIds.join()!==old.sourceDatasetIds.join())return false;if(next.parameters!==old.parameters){const keys=new Set([...Object.keys(next.parameters),...Object.keys(old.parameters)]);for(const key of keys)if(!metadata.has(key)&&!Object.is(next.parameters[key],old.parameters[key]))return false}}}
- return snapshot.datasets.every(d=>index.datasets.get(d.id)?.points===d.points);
+ return snapshot.datasets.every(d=>{const next=index.datasets.get(d.id);return next?.points===d.points&&next.uncertainty===d.uncertainty});
 }
 /** Merge into the latest view: concurrent color/visibility/pan changes survive. */
 export function applyCalculationPatches(current:ProjectDocument,snapshot:ProjectDocument,patches:CalculationPatch[]):ProjectDocument{

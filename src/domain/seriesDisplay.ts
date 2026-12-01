@@ -2,6 +2,7 @@ import type {ProjectDocument,Series} from './model';
 
 /** Effective legacy rendering; reading a saved document never normalizes it. */
 export function effectiveMarkers(p:ProjectDocument,s:Series):boolean{
+ if(s.plot&&s.plot.kind!=='step')return false;
  const overrides=p.extensions.seriesMarkers;
  const enabled=overrides&&typeof overrides==='object'&&Object.hasOwn(overrides,s.id)?(overrides as Record<string,unknown>)[s.id]===true:p.editor.showPointMarkers;
  return s.mode==='points'||(s.mode==='line-points'&&s.style.markerVisible&&enabled);

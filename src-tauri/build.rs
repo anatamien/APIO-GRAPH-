@@ -5,6 +5,7 @@ fn main() {
     println!("cargo:rerun-if-changed=icons/32x32.png");
     println!("cargo:rerun-if-changed=icons/icon.png");
     let manifest = tauri_build::AppManifest::new().commands(&[
+        "xrd_start", "xrd_poll", "xrd_result", "xrd_cancel",
         "open_file",
         "initial_file",
         "read_dropped_file",

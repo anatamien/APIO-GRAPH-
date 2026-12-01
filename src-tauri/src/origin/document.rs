@@ -29,6 +29,12 @@ pub(super) fn detect(bytes: &[u8]) -> Result<Value, String> {
     if at + 5 > bytes.len() {
         return Err("ORIGIN_TRUNCATED".into());
     }
+    let build = header.split([',', '.']).nth(1)
+        .and_then(|s| s.split_whitespace().next()).and_then(|s| s.parse::<u32>().ok());
+    // Compressed OPJU is not framed like OPJ; this is recognition, not decoding.
+    if family == "opju" {
+        return Ok(json!({"family":family,"header":header,"build":build,"version":null,"canDecode":false,"reason":"COMPRESSED_OPJU_UNSUPPORTED"}));
+    }
     let n = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
     let body = at + 5;
     if bytes[at + 4] != 10
@@ -39,11 +45,6 @@ pub(super) fn detect(bytes: &[u8]) -> Result<Value, String> {
         return Err("ORIGIN_TRUNCATED".into());
     }
     let version = f64::from_le_bytes(bytes[body + 27..body + 35].try_into().unwrap());
-    let build = header
-        .split([',', '.'])
-        .nth(1)
-        .and_then(|s| s.split_whitespace().next())
-        .and_then(|s| s.parse::<u32>().ok());
     let profiles = [
         (2878, 8.0724_f64),
         (3116, 9.200272),
@@ -66,12 +67,13 @@ pub(super) fn detect(bytes: &[u8]) -> Result<Value, String> {
 }
 pub(super) fn archive_only(name: &str, source: &[u8]) -> Value {
     let detected=detect(source).unwrap_or_else(|_|json!({"family":"unknown","header":"","build":null,"version":null,"canDecode":false,"reason":"UNKNOWN_SIGNATURE"}));
+    let reason=detected["reason"].as_str().unwrap_or("UNVERIFIED_PROFILE").to_string();
     json!({"format":"APIO_ORIGIN_DOCUMENT","schemaVersion":1,
     "source":{"name":name,"size":source.len(),"sha256":sha256(source),"detected":detected},
     "decoder":{"name":"archive-only","version":"1","revision":"oim-1"},
-    "nodes":[{"id":"source","parentId":null,"kind":"opaque","nameHex":hex(name.as_bytes()),"sourceId":null,"properties":{"nameEncoding":"utf-8"},"provenance":[{"offset":0,"length":source.len()}],"capabilities":{"recognized":false,"extracted":false,"rendered":false,"editable":false,"recalculable":false,"archived":true,"unsupportedReason":"UNVERIFIED_PROFILE"}}],
+    "nodes":[{"id":"source","parentId":null,"kind":"opaque","nameHex":hex(name.as_bytes()),"sourceId":null,"properties":{"nameEncoding":"utf-8"},"provenance":[{"offset":0,"length":source.len()}],"capabilities":{"recognized":false,"extracted":false,"rendered":false,"editable":false,"recalculable":false,"archived":true,"unsupportedReason":reason}}],
     "columns":[],"relations":[],"resources":[{"id":"original","kind":"original","size":source.len(),"sha256":sha256(source)}],
-    "diagnostics":[{"code":"ARCHIVE_ONLY","severity":"warning","nodeId":null,"offset":null}],
+    "diagnostics":[{"code":"ARCHIVE_ONLY","severity":"warning","nodeId":null,"offset":null},{"code":reason,"severity":"warning","nodeId":null,"offset":null}],
     "coverage":{"inventory":"partial","visualEquivalence":"unverified","opaqueRanges":[{"offset":0,"length":source.len()}]},"sourceResourceId":"original"})
 }
 pub(super) fn hex(bytes: &[u8]) -> String {
@@ -295,6 +297,15 @@ pub(super) fn validate_model(m: &Value) -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn compressed_opju_is_not_mistaken_for_a_truncated_legacy_frame() {
+        let d=detect(b"CPYUA 4.3668 178\n\x80\x33\x01\x02\x03\x0a").unwrap();
+        assert_eq!(d["family"],"opju");
+        assert_eq!(d["build"],3668);
+        assert_eq!(d["version"],Value::Null);
+        assert_eq!(d["canDecode"],false);
+        assert_eq!(d["reason"],"COMPRESSED_OPJU_UNSUPPORTED");
+    }
     #[test]
     fn archive_only_is_honest_and_source_preserving() {
         let source = b"an unknown format".to_vec();

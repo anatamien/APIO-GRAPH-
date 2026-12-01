@@ -6,10 +6,12 @@ const schema=JSON.parse(fs.readFileSync(new URL('../schemas/aph-1.0.schema.json'
 const current=JSON.parse(fs.readFileSync(new URL('../schemas/aph-1.1.schema.json',import.meta.url),'utf8'));
 const tables=JSON.parse(fs.readFileSync(new URL('../schemas/aph-1.2.schema.json',import.meta.url),'utf8'));
 const scientific=JSON.parse(fs.readFileSync(new URL('../schemas/aph-1.3.schema.json',import.meta.url),'utf8'));
+const plots=JSON.parse(fs.readFileSync(new URL('../schemas/aph-1.4.schema.json',import.meta.url),'utf8'));
+const xrd=JSON.parse(fs.readFileSync(new URL('../schemas/aph-1.5.schema.json',import.meta.url),'utf8'));
 const ajv=new Ajv2020({allErrors:true,strictNumbers:true,allowUnionTypes:true,code:{source:true,lines:true,esm:true}});
 addFormats(ajv);
-ajv.addSchema(schema);ajv.addSchema(current);ajv.addSchema(tables);ajv.addSchema(scientific);
-const validate=ajv.compile({if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.0\\.'}},required:['schemaVersion']},then:{$ref:schema.$id},else:{if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.1\\.'}},required:['schemaVersion']},then:{$ref:current.$id},else:{if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.2\\.'}},required:['schemaVersion']},then:{$ref:tables.$id},else:{$ref:scientific.$id}}}});
+ajv.addSchema(schema);ajv.addSchema(current);ajv.addSchema(tables);ajv.addSchema(scientific);ajv.addSchema(plots);ajv.addSchema(xrd);
+const validate=ajv.compile({if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.0\\.'}},required:['schemaVersion']},then:{$ref:schema.$id},else:{if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.1\\.'}},required:['schemaVersion']},then:{$ref:current.$id},else:{if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.2\\.'}},required:['schemaVersion']},then:{$ref:tables.$id},else:{if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.3\\.'}},required:['schemaVersion']},then:{$ref:scientific.$id},else:{if:{type:'object',properties:{schemaVersion:{type:'string',pattern:'^1\\.4\\.'}},required:['schemaVersion']},then:{$ref:plots.$id},else:{$ref:xrd.$id}}}}}});
 const folder=new URL('../src/domain/generated/',import.meta.url);
 fs.mkdirSync(folder,{recursive:true});
 const imports=[];

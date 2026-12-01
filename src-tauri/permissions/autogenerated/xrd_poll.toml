@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-xrd-poll"
+description = "Enables the xrd_poll command without any pre-configured scope."
+commands.allow = ["xrd_poll"]
+
+[[permission]]
+identifier = "deny-xrd-poll"
+description = "Denies the xrd_poll command without any pre-configured scope."
+commands.deny = ["xrd_poll"]

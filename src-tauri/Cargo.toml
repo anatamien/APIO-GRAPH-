@@ -22,6 +22,16 @@ percent-encoding = "=2.3.2"
 tempfile = "=3.27.0"
 sha2 = "=0.10.9"
 crc32fast = "=1.5.2"
+apio-xrd = { path = "xrd-core" }
+
+[profile.dev.package.apio-xrd]
+opt-level = 3
+
+[profile.dev.package.nalgebra]
+opt-level = 3
+
+[profile.dev.package.simba]
+opt-level = 3
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Storage_FileSystem"] }

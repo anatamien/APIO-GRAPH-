@@ -8,6 +8,7 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 src-tauri/target/
+src-tauri/xrd-core/target/
 src-tauri/gen/schemas/
 *.dmg
 *.msi
