@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.1 — 2026-12-03
+
+- Apply the shared compact interface to all scientific operations, graph/axis/object editors, source tables, data/results, Origin, import/export, settings, menus and dialogs. Panels resize with pointer or keyboard; primary actions stay visible while the body scrolls.
+- Preserve compact/standard/large UI preferences locally, independent of APH documents and scientific drawing/export styles. Keep light and True Black themes consistent.
+- Improve mixed table formatting, measured previews and explicit undoable Fit contents; preserve legacy manual table geometry and exact numeric strings. Give measurement tables a separate adjustable width.
+- Block calculation/apply/export for invalid edited numeric drafts, without coercing untouched legacy values. Fix repeated input clearing and preserve Cancel access.
+- Discard peak-fit previews when their source changes, revoke XRD previews when confirmation is removed, and isolate dialog keyboard/clipboard commands from the underlying graph. Native selects no longer move selected objects.
+- Keep Original Origin resources and the current decoder scope; improve column mapping and cancellation without claiming universal OPJU compatibility.
+- Include an updated Windows x64 offline installer. Numerical algorithms and APH schema versions are unchanged in this patch. See [interface changes and verification](docs/16-COMPACT-UI.md).
+
 ## 1.4.0 — 2026-12-02
 
 - Add histograms, columns, horizontal bars, area, stem and step plots with per-series appearance, dependency-aware recalculation, undo/redo and full-data export.

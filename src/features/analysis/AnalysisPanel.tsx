@@ -1,3 +1,6 @@
+import {ParameterGroup,ContextHelp} from '../../app/controls';
+import {OperationSelect,OperationMenu} from './AnalysisNavigation';
+import {AnalysisActions} from './AnalysisActions';
 import {HistogramPanel} from './HistogramPanel';
 import {XrdPanel} from './xrd/XrdPanel';
 import {PeakFitPanel} from './PeakFitPanel';
@@ -185,12 +188,14 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     cancel();
   }
   const dirty = project.calculations.filter(c => c.status !== 'valid');
-  return <Panel title={t('analysis')} onClose={onClose} t={t} className="analysis-panel">
-    {onDataResults&&<button onClick={onDataResults}>{t('data.results')}</button>}
-    {editing?<><p className="analysis-note">{t('data.edit')} · {t(kind)}</p><p>{t('source')}: {project.datasets.find(d=>d.id===editing.sourceDatasetIds[0])?.name}</p></>:<><Select label={t('operation')} value={kind} items={analysisOperations.map(value => [value, t(value)])} onChange={value => onOperation(value as CalculationKind)} />
-    <Select label={t('sourceSeries')} value={sourceId} items={sourceOptions.length ? sourceOptions : [['', t('noData')]]} onChange={id=>{setSourceId(id);onSourcePicked?.(id)}} /></>}
+  return <Panel title={t(kind)} onClose={onClose} t={t} className="analysis-panel" headerControl={!editing&&<OperationSelect operation={kind} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={kind} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions error={error?t(error):undefined} busy={busy} canRun={!!dataset?.points.length} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview?addResult:undefined} runLabel={t('run.'+kind)} applyLabel={t(editing?'apply':'addResult')} reason={t('noData')} hint={t('uiResultCurrent')} t={t}/>}>
+
+    <ParameterGroup title={t('source')}>
+    {editing?<><p className="analysis-note">{t('data.edit')} · {t(kind)}</p><p>{t('source')}: {project.datasets.find(d=>d.id===editing.sourceDatasetIds[0])?.name}</p></>:<>
+    <Select layout="stack" label={t('sourceSeries')} value={sourceId} items={sourceOptions.length ? sourceOptions : [['', t('noData')]]} onChange={id=>{setSourceId(id);onSourcePicked?.(id)}} /></>}
     {series && <Check label={t('analysisSourceVisibility')} value={series.visible} onChange={visible => onChange('SetSeriesVisibility', p => ({ ...p, series: p.series.map(s => s.id === sourceId ? { ...s, visible } : s) }))} />}
     {dataset && <p className="analysis-note">{t('analysisSourceCount').replace('{n}', String(dataset.points.length))}</p>}
+    </ParameterGroup><ParameterGroup title={t('uiParameters')}>
     <Select label={t('analysisSelection')} value={selection} items={['all', 'x', 'rows'].map(value => [value, t(value === 'all' ? 'analysisAll' : value === 'x' ? 'analysisXRange' : 'analysisRows')])} onChange={setSelection} />
     {selection === 'x' && <div className="analysis-grid"><Field label={t('rangeMin')}><input type="text" inputMode="decimal" aria-label={t('rangeMin')} placeholder={Number.isFinite(bounds[0]) ? number(bounds[0]) : ''} value={minText} onChange={e => setMinText(e.target.value)} /></Field><Field label={t('rangeMax')}><input type="text" inputMode="decimal" aria-label={t('rangeMax')} placeholder={Number.isFinite(bounds[1]) ? number(bounds[1]) : ''} value={maxText} onChange={e => setMaxText(e.target.value)} /></Field></div>}
     {selection === 'rows' && <div className="analysis-grid"><Field label={t('analysisRowFrom')}><input type="number" min="1" step="1" aria-label={t('analysisRowFrom')} value={rowFrom} onChange={e => setRowFrom(e.target.value)} /></Field><Field label={t('analysisRowTo')}><input type="number" min="1" step="1" aria-label={t('analysisRowTo')} placeholder={String(dataset?.points.length ?? '')} value={rowTo} onChange={e => setRowTo(e.target.value)} /></Field></div>}
@@ -199,17 +204,18 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     {kind === 'savitzky-golay' && <NumberField label={t('degree')} value={sgDegree} min={0} step={1} onChange={setSgDegree} />}
     {kind !== 'statistics' && <><Check label={t('sortCopy')} value={sortCopy} onChange={setSortCopy} /><Select label={t('duplicates')} value={!isFit(kind) && duplicates === 'default' ? 'reject' : duplicates} items={(isFit(kind) ? ['default', 'reject', 'mean', 'median'] : ['reject', 'mean', 'median']).map(value => [value, t(value === 'default' ? 'analysisRetainDuplicates' : value)])} onChange={setDuplicates} /></>}
     {kind === 'interpolation' && <><Field label={t('step')}><input aria-label={t('step')} type="text" inputMode="decimal" placeholder={t('auto')} value={stepText} onChange={e => setStepText(e.target.value)} disabled={!!xText.trim()} /></Field><Field label={t('xValues')}><input aria-label={t('xValues')} type="text" value={xText} onChange={e => setXText(e.target.value)} /></Field><Check label={t('extrapolate')} value={extrapolate} onChange={setExtrapolate} /><p className="analysis-note">{t('analysisExtrapolation')}</p></>}
-    {['exponential-fit', 'power-fit', 'savitzky-golay', 'derivative', 'integral', 'moving-average'].includes(kind) && <p className="analysis-note">{t(kind === 'exponential-fit' ? 'logMethod' : kind === 'power-fit' ? 'analysisPowerMethod' : kind === 'savitzky-golay' ? 'calculationMethod' : kind === 'derivative' ? 'analysisDerivativeMethod' : kind === 'integral' ? 'analysisIntegralMethod' : 'analysisMovingMethod')}</p>}
+    {['exponential-fit', 'power-fit', 'savitzky-golay', 'derivative', 'integral', 'moving-average'].includes(kind) && <ContextHelp label={t('uiMethodHelp')}>{t(kind === 'exponential-fit' ? 'logMethod' : kind === 'power-fit' ? 'analysisPowerMethod' : kind === 'savitzky-golay' ? 'calculationMethod' : kind === 'derivative' ? 'analysisDerivativeMethod' : kind === 'integral' ? 'analysisIntegralMethod' : 'analysisMovingMethod')}</ContextHelp>}
     {kind === 'derivative' && <p className="analysis-note">{t('unit')}: {project.axes.y.unit || 'Y'}/{project.axes.x.unit || 'X'}</p>}
     {kind === 'integral' && <p className="analysis-note">{t('unit')}: {project.axes.x.unit || 'X'} × {project.axes.y.unit || 'Y'}</p>}
-    <div className="analysis-actions"><button className="primary" disabled={busy || !dataset?.points.length} onClick={() => void run()}>{t(busy ? 'calculating' : 'calculate')}</button><button onClick={busy ? cancel : onClose}>{t('cancel')}</button></div>
-    {error && <p className="analysis-error" role="alert">{t(error)}</p>}
+
+
+    </ParameterGroup>
     {preview ? <div aria-label={t('preview')}>
       <p className="analysis-note">{t('analysisPreviewStyle')}</p>
       {preview.result.points.length > 0 && <PreviewPlot source={series?.visible ? preview.sourcePoints : []} points={preview.result.points} t={t} />}
       <Summary summary={preview.result.summary} t={t} />
       {preview.kind !== 'integral' && preview.kind !== 'statistics' && <Field label={t('name')}><input aria-label={t('name')} value={resultName} placeholder={`${t(preview.kind)} · ${series?.name ?? ''}`} onChange={e => setResultName(e.target.value)} /></Field>}
-      <div className="analysis-actions"><button className="primary" onClick={addResult}>{t(editing?'apply':'addResult')}</button></div>
+
       {isFit(preview.kind) && <><Field label={t('equation')}><textarea className="analysis-equation" aria-label={t('equation')} value={equation} onChange={e => setEquation(e.target.value)} /></Field><button disabled={!equation.trim()} onClick={addEquation}>{t('addEquation')}</button></>}
     </div> : !busy && <p className="analysis-note">{t('analysisPreviewHint')}</p>}
     {project.calculations.length > 0 && <div className="analysis-pending">

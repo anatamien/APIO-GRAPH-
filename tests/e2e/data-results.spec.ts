@@ -1,3 +1,4 @@
+import {analysisRunLabel} from './helpers';
 import {downloadedGraph} from './projectDownload';
 import {test,expect,type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
@@ -46,9 +47,9 @@ test('1.1 source editing invalidates only descendants, targeted worker recalcula
 test('1.1 existing SG parameters preview/cancel is read-only; Apply makes one reversible edit',async({page})=>{
  const p=fixture();await load(page,p);await openTree(page);
  let actions=await menu(page,p,`calculation:${p.calculations[0].id}`);await actions.getByRole('menuitem',{name:'Изменить параметры обработки',exact:true}).click();
- await expect(page.getByLabel('Окно наблюдений',{exact:true})).toHaveValue('5');await page.getByLabel('Окно наблюдений',{exact:true}).fill('7');await page.getByRole('button',{name:'Рассчитать',exact:true}).click();await expect(page.locator('.analysis-panel').getByRole('button',{name:'Применить',exact:true})).toBeVisible();
+ await expect(page.getByLabel('Окно наблюдений',{exact:true})).toHaveValue('5');await page.getByLabel('Окно наблюдений',{exact:true}).fill('7');await page.getByRole('button',{name:analysisRunLabel,exact:true}).click();await expect(page.locator('.analysis-panel').getByRole('button',{name:'Применить',exact:true})).toBeVisible();
  expect((await save(page)).calculations).toEqual(p.calculations);await page.locator('.analysis-panel').getByRole('button',{name:'Отмена',exact:true}).click();expect((await save(page)).datasets).toEqual(p.datasets);
- await openTree(page);actions=await menu(page,p,`calculation:${p.calculations[0].id}`);await actions.getByRole('menuitem',{name:'Изменить параметры обработки',exact:true}).click();await page.getByLabel('Окно наблюдений',{exact:true}).fill('7');await page.getByRole('button',{name:'Рассчитать',exact:true}).click();await page.locator('.analysis-panel').getByRole('button',{name:'Применить',exact:true}).click();
+ await openTree(page);actions=await menu(page,p,`calculation:${p.calculations[0].id}`);await actions.getByRole('menuitem',{name:'Изменить параметры обработки',exact:true}).click();await page.getByLabel('Окно наблюдений',{exact:true}).fill('7');await page.getByRole('button',{name:analysisRunLabel,exact:true}).click();await page.locator('.analysis-panel').getByRole('button',{name:'Применить',exact:true}).click();
  const changed=await save(page);expect(changed.calculations).toHaveLength(5);expect(changed.calculations[0].parameters.window).toBe(7);expect(changed.calculations[1].status).toBe('outdated');expect(changed.series).toEqual(p.series);
  await header(page,'Отменить').click();const undone=await save(page);expect(undone.calculations).toEqual(p.calculations);expect(undone.datasets).toEqual(p.datasets);await expect(header(page,'Отменить')).toBeDisabled();await header(page,'Повторить').click();expect((await save(page)).calculations).toEqual(changed.calculations);
 });
@@ -93,7 +94,7 @@ test('1.1 changing selection/collapse does not render scientific traces; changin
 });
 test('1.1 a dataset without a visible curve still has its table and can be a calculation source',async({page})=>{
  const p=fixture();p.series=p.series.slice(1);await load(page,p);await openTree(page);let actions=await menu(page,p,`dataset:${p.datasets[0].id}`);await actions.getByRole('menuitem',{name:'Открыть таблицу',exact:true}).click();await expect(page.getByLabel('Серия / набор данных',{exact:true})).toHaveValue(`dataset:${p.datasets[0].id}`);await expect(page.getByRole('button',{name:'Y 5: 19',exact:true})).toBeVisible();
- await openTree(page);actions=await menu(page,p,`dataset:${p.datasets[0].id}`);await actions.getByRole('menuitem',{name:'Использовать как источник',exact:true}).click();await expect(page.getByLabel('Исходная серия',{exact:true})).toHaveValue(`dataset:${p.datasets[0].id}`);await page.getByRole('button',{name:'Рассчитать',exact:true}).click();await page.getByRole('button',{name:'Добавить результат',exact:true}).click();const result=await save(page);expect(result.calculations.at(-1)!.sourceDatasetIds).toEqual([p.datasets[0].id]);expect(result.series).toHaveLength(p.series.length+1);
+ await openTree(page);actions=await menu(page,p,`dataset:${p.datasets[0].id}`);await actions.getByRole('menuitem',{name:'Использовать как источник',exact:true}).click();await expect(page.getByLabel('Исходная серия',{exact:true})).toHaveValue(`dataset:${p.datasets[0].id}`);await page.getByRole('button',{name:analysisRunLabel,exact:true}).click();await page.getByRole('button',{name:'Добавить результат',exact:true}).click();const result=await save(page);expect(result.calculations.at(-1)!.sourceDatasetIds).toEqual([p.datasets[0].id]);expect(result.series).toHaveLength(p.series.length+1);
 });
 test('1.1 tree visibility is honored by SVG/PNG/JPEG and strict monochrome export',async({page})=>{
  const p=fixture();await load(page,p);await openTree(page);const actions=await menu(page,p,`dataset:${p.datasets[0].id}`);await actions.getByRole('menuitem',{name:'Скрыть',exact:true}).click();

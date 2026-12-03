@@ -1,0 +1,25 @@
+.panel.data-panel .panel-body{padding:var(--panel-padding);gap:8px}
+.data-panel .data-row-actions{border:0;padding-top:4px;gap:4px}
+.data-panel .data-grid{flex:1 1 200px;min-height:110px}
+.data-grid table{font-family:"Cascadia Mono","SFMono-Regular",monospace}
+.data-grid th{font-family:system-ui,sans-serif}
+.data-grid .cell-button{min-height:26px;padding:2px 4px}
+.data-panel .data-meta{gap:6px}
+.data-panel .data-commands button{font-size:var(--caption-size)}
+.panel.paste-panel{padding:0;gap:0;overflow:hidden;inset:0;height:100%}
+.panel.paste-panel>.panel-header{padding:5px 8px 5px var(--panel-padding)}
+.paste-panel .panel-footer>.row{justify-content:flex-end}
+.import-panel .import-source-name{font-size:var(--caption-size);color:var(--muted);overflow-wrap:anywhere;margin:0}
+.import-panel .parameter-group .fields{display:flex;flex-direction:column;gap:8px}
+.import-panel .mapping-row{margin-bottom:10px;gap:6px;align-items:end}
+.import-panel .mapping-row>label{gap:4px}
+.import-panel .mapping-row>.uncertainty-mapping{grid-column:1/-1}
+.import-panel .mapping-row>button:last-child:not(:nth-child(2)){grid-column:4;grid-row:1}
+.import-panel .uncertainty-mapping summary{font-size:var(--caption-size);color:var(--muted)}
+.import-panel .panel-footer .import-build-reason{font-size:var(--caption-size);line-height:1.45;color:var(--muted)}
+.import-panel .table-scroll{flex-shrink:0;max-width:100%;overscroll-behavior:contain}
+.import-panel .table-scroll th,.import-panel .table-scroll td{white-space:nowrap;max-width:320px;overflow:auto}
+.panel.standalone-import .panel-body{padding:var(--panel-padding);max-width:880px;width:100%;margin-inline:auto}
+.panel.standalone-import>.panel-footer{padding-inline:max(var(--panel-padding),calc((100% - 852px)/2))}
+.panel--full-page>.panel-header{cursor:default}
+@container panel (max-width:290px){.import-panel .mapping-row{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr) 28px}.import-panel .mapping-row select{padding-inline:4px}}

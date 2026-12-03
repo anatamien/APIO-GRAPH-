@@ -1,6 +1,7 @@
+import {ActionButton} from '../../app/controls';
 import {useParsedTable} from '../import/useParsedTable';
 import '../inspector/UncertaintyEditor';
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {Plus,Copy,Trash2,SlidersHorizontal,ChevronDown} from 'lucide-react'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
 import type { ProjectDocument } from '../../domain/model'
@@ -10,11 +11,11 @@ import { createCoordinates,pointIndex } from '../../domain/geometry'
 import { addTranslations } from '../../app/i18n'
 import { parseNumber } from '../import/parser'
 import type { ParseOptions } from '../import/parser'
-import {Check} from '../../app/controls'
+import {Check,Panel,ContextHelp} from '../../app/controls'
 import {seriesByDataset} from '../../domain/dependencies'
 import {virtualRows} from './virtualRows'
 
-addTranslations({
+addTranslations({'table.editHelp':['Редактирование ячеек','Editing cells'],
   'table.firstPoint':['Добавить первую точку','Add first point'], 'table.pasteValues':['Вставить значения','Paste values'],
   'table.addData':['Добавить данные к графику','Add data to graph'], 'table.fromFile':['Из файла','From file'], 'table.fromPaste':['Вставить таблицу','Paste a table'], 'table.fromManual':['Ввести вручную','Enter manually'],
   'table.raw':['Исходные данные','Source data'], 'table.calculated':['Расчёт · только чтение','Calculated · read-only'], 'table.properties':['Свойства выбранной серии','Selected series properties'], 'table.newX':['Новая точка X','New point X'], 'table.newY':['Новая точка Y','New point Y'], 'table.commitRow':['Добавить точку','Add point'],
@@ -63,7 +64,6 @@ const viewportHeight = 360
 const numberText = (value: number|undefined) =>value===undefined?'': Object.is(value, -0) ? '-0' : String(value)
 
 export function DataTable({ project, onChange, t, onClose,onAddData,onProperties,initialSeriesId,initialManual=false }: DataTableProps) {
-  const titleId = useId()
   const [seriesId, setSeriesId] = useState(initialSeriesId??project.series[0]?.id ?? '')
   const [addMenu,setAddMenu]=useState(false)
   const [newSeriesDraft,setNewSeriesDraft]=useState(initialManual)
@@ -253,12 +253,10 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
   }
   const cell = (pointId: string, field: PointField, value: number|undefined, index: number) => editing?.pointId === pointId && editing.field === field
     ? <input autoFocus aria-label={`${fieldName(field)} ${index + 1}`} value={editing.draft} spellCheck={false} onFocus={event => event.target.select()} onChange={event => setEditing(previous => previous ? { ...previous, draft: event.target.value } : null)} onBlur={commitEditing} onKeyDown={editKeys} />
-    : <button type="button" className="cell-button" aria-label={`${fieldName(field)} ${index + 1}: ${numberText(value)}`} onClick={() => { setSelectedPointId(pointId); setSelectedField(field) }} onDoubleClick={() => startEditing(pointId, field)} onKeyDown={event => { if (event.key === 'F2' || event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); startEditing(pointId, field) } }}>{numberText(value)}</button>
+    : <button type="button" className="cell-button" title={numberText(value)} aria-label={`${fieldName(field)} ${index + 1}: ${numberText(value)}`} onClick={() => { setSelectedPointId(pointId); setSelectedField(field) }} onDoubleClick={() => startEditing(pointId, field)} onKeyDown={event => { if (event.key === 'F2' || event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); startEditing(pointId, field) } }}>{numberText(value)}</button>
 
-  return <section className={`panel data-panel ${errorsVisible?'with-errors':''}`} role="dialog" aria-labelledby={titleId} onPaste={paste}>
-    <div className="panel-header"><h2 id={titleId}>{t('table.title')}</h2><button type="button" aria-label={t('common.close')} onClick={onClose}>×</button></div>
-    <div className="panel-body data-table-body">
-    <div className="data-context"><label className="field">{t('table.dataset')}<select aria-label={t('table.dataset')} value={newSeriesDraft?'draft':series?.id || (dataset?`dataset:${dataset.id}`:'')} disabled={!project.datasets.length} onChange={event => { setSeriesId(event.target.value);setShowErrors(null);cancelRow();setSelectedPointId('');setEditing(null);setScrollTop(0); if (scroller.current) scroller.current.scrollTop = 0 }}>
+  return <Panel title={t('table.title')} t={t} role="dialog" className={`data-panel ${errorsVisible?'with-errors':''}`} bodyClassName="data-table-body" sizing={{key:'apio.panel.measurements.width',defaultWidth:520,maxWidth:960}} onClose={onClose} onPaste={paste}>
+    <div className="data-context"><label className="field">{t('table.dataset')}<select title={series?.name??dataset?.name} aria-label={t('table.dataset')} value={newSeriesDraft?'draft':series?.id || (dataset?`dataset:${dataset.id}`:'')} disabled={!project.datasets.length} onChange={event => { setSeriesId(event.target.value);setShowErrors(null);cancelRow();setSelectedPointId('');setEditing(null);setScrollTop(0); if (scroller.current) scroller.current.scrollTop = 0 }}>
       {(!dataset||newSeriesDraft)&&<option value={newSeriesDraft?'draft':''}>{t(newSeriesDraft?'table.manualSeries':'table.noData')}</option>}{project.series.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}{unplotted.map(d=><option key={d.id} value={`dataset:${d.id}`}>{d.name}</option>)}
     </select></label>
     <div className="data-meta"><span className="data-badge">{t(derived?'table.calculated':'table.raw')}</span><span>{t('table.rowCount')}: {points.length}</span>{onProperties&&<button type="button" className="icon-button" aria-label={t('table.properties')} title={t('table.properties')} disabled={!series} onClick={()=>series&&onProperties(series.id)}><SlidersHorizontal size={16}/></button>}</div>
@@ -268,21 +266,21 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     <div className="data-row-actions" role="group" aria-label={t('table.data')}><button type="button" className="primary" disabled={derived} onClick={() => addRow()}><Plus size={16}/>{t('table.addRow')}</button><button type="button" className="icon-button" aria-label={t('table.duplicate')} title={t('table.duplicate')} disabled={!selected || derived} onClick={() => addRow(true)}><Copy size={16}/></button><button type="button" className="icon-button" aria-label={t('table.delete')} title={t('table.delete')} disabled={!selected || derived} onClick={removeRow}><Trash2 size={16}/></button><button type="button" className="icon-button" aria-label={t('table.copy')} title={t('table.copy')} disabled={!points.length} onClick={()=>void copyTable()}><Copy size={16}/></button></div>
     <div className="data-commands"><button type="button" disabled={derived} onClick={() => openPaste('')}>{t('table.paste')}</button><button type="button" title={t('table.sortConfirm')} disabled={!points.length || derived} onClick={() => sortRows('x')}>{t('table.sortX')}</button><button type="button" title={t('table.sortConfirm')} disabled={!points.length || derived} onClick={() => sortRows('y')}>{t('table.sortY')}</button><label className="data-decimal" title={t('import.decimal')}><select aria-label={t('import.decimal')} value={decimal} onChange={event => { setDecimal(event.target.value as '.' | ','); setEditing(null); setError('') }}><option value=".">.</option><option value=",">,</option></select></label></div>
     <Check label={t('uncertaintySource')} value={errorsVisible} onChange={setShowErrors}/>
-    {derived ? <p className="muted data-help">{t('table.derivedReadOnly')}</p>:<p className="muted data-help">{t('table.editHint')}</p>}
+    {derived ? <p className="muted data-help">{t('table.derivedReadOnly')}</p>:<ContextHelp label={t('table.editHelp')}>{t('table.editHint')}</ContextHelp>}
     {rowDraft&&<div className="data-row-draft" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancelRow()}if(e.key==='Enter'){e.preventDefault();e.stopPropagation();commitRow()}}}>{newSeriesDraft&&<small className="muted">{t('table.draftHint')}</small>}<div className="draft-coordinates"><label className="field">X<input autoFocus aria-label={t('table.newX')} value={rowDraft.x} spellCheck={false} onChange={e=>setRowDraft({...rowDraft,x:e.target.value})}/></label><label className="field">Y<input aria-label={t('table.newY')} value={rowDraft.y} spellCheck={false} onChange={e=>setRowDraft({...rowDraft,y:e.target.value})}/></label></div><div className="row"><button type="button" onClick={cancelRow}>{t('cancel')}</button><button type="button" className="primary" disabled={!draftValid} onClick={commitRow}>{t('table.commitRow')}</button></div></div>}
     {error && <p className="error" role="alert">{error}</p>}
     <div ref={scroller} className="table-scroll data-grid" tabIndex={0} aria-label={t('table.data')} onScroll={event => setScrollTop(event.currentTarget.scrollTop)} onKeyDown={event=>{if(!(event.ctrlKey||event.metaKey)||!['Home','End'].includes(event.key)||(event.target as HTMLElement).closest('input,textarea'))return;event.preventDefault();event.stopPropagation();revealRow(event.key==='End'?points.length-1:0)}}>
-      <table aria-label={t('table.data')} aria-rowcount={points.length + 1} style={{ width: '100%', tableLayout: 'fixed' }}><thead style={{ position: 'sticky', top: 0, zIndex: 1 }}><tr style={{ height: rowHeight }}><th style={{ width: 66 }}>{t('table.row')}</th><th>X</th><th>Y</th>{errorsVisible&&<><th>ΔX</th><th>ΔY</th></>}</tr></thead><tbody style={{transform:rows.shift?`translateY(${rows.shift}px)`:undefined}}>
+      <table aria-label={t('table.data')} aria-rowcount={points.length + 1} style={{ minWidth:'100%', width:`calc(${errorsVisible?4:2} * (25ch + 12px) + 60px)`, tableLayout:'fixed' }}><thead style={{ position: 'sticky', top: 0, zIndex: 1 }}><tr style={{ height: rowHeight }}><th style={{ width: 66 }}>{t('table.row')}</th><th>X</th><th>Y</th>{errorsVisible&&<><th>ΔX</th><th>ΔY</th></>}</tr></thead><tbody style={{transform:rows.shift?`translateY(${rows.shift}px)`:undefined}}>
         {rows.before > 0 && <tr aria-hidden="true" style={{ height: rows.before }}><td colSpan={errorsVisible?5:3} style={{ padding: 0, border: 0 }} /></tr>}
         {points.slice(first, last).map((point, offset) => {
           const index = first + offset
-          return <tr key={point.id} data-point-id={point.id} aria-rowindex={index + 2} aria-selected={selected?.id === point.id} style={{ height: rowHeight }} className={selected?.id === point.id ? 'selected-row' : undefined}><th scope="row"><button type="button" aria-label={`${t('table.selectRow')} ${index + 1}`} onClick={() => setSelectedPointId(point.id)}>{index + 1}</button></th><td>{cell(point.id, 'x', point.x, index)}</td><td>{cell(point.id, 'y', point.y, index)}</td>{errorsVisible&&<><td>{cell(point.id,'errorX',point.errorX,index)}</td><td>{cell(point.id,'errorY',point.errorY,index)}</td></>}</tr>
+          return <tr key={point.id} data-point-id={point.id} aria-rowindex={index + 2} aria-selected={selected?.id === point.id} style={{ height: rowHeight }} className={selected?.id === point.id ? 'selected-row' : undefined}><th scope="row"><button type="button" aria-label={`${t('table.selectRow')} ${index + 1}`} onClick={() => setSelectedPointId(point.id)} title={`${t('table.selectRow')} ${index + 1}`}>{index + 1}</button></th><td>{cell(point.id, 'x', point.x, index)}</td><td>{cell(point.id, 'y', point.y, index)}</td>{errorsVisible&&<><td>{cell(point.id,'errorX',point.errorX,index)}</td><td>{cell(point.id,'errorY',point.errorY,index)}</td></>}</tr>
         })}
         {rows.after > 0 && <tr aria-hidden="true" style={{ height: rows.after }}><td colSpan={errorsVisible?5:3} style={{ padding: 0, border: 0 }} /></tr>}
       </tbody></table>
       {!points.length && !rowDraft&&<div className="data-empty"><strong>{t('table.emptyTitle')}</strong><p>{t('table.emptyHint')}</p><button type="button" onClick={()=>addRow()}>{t('table.firstPoint')}</button><button type="button" onClick={()=>openPaste('')}>{t('table.pasteValues')}</button></div>}
     </div>
-    {pasteText !== null && <section className="panel paste-panel" role="dialog" aria-label={t('table.pastePreview')}><div className="panel-header"><h3>{t('table.pastePreview')}</h3><button type="button" aria-label={t('common.close')} onClick={() => setPasteText(null)}>×</button></div>
+    {pasteText !== null && <Panel title={t('table.pastePreview')} t={t} role="dialog" className="paste-panel" fullPage onClose={()=>setPasteText(null)} footer={<div className="row"><button type="button" onClick={()=>setPasteText(null)}>{t('cancel')}</button><ActionButton type="button" className="primary" disabled={!canPaste} onClick={applyPaste}>{t('table.pasteApply')}</ActionButton></div>}>
       <label className="field">{t('sourceText')}<textarea aria-label={t('sourceText')} value={pasteText} rows={4} onChange={event => { setPasteText(event.target.value); setSkipPasteErrors(false) }} /></label>
       <div className="fields"><label className="field">{t('delimiter')}<select aria-label={t('delimiter')} value={pasteOptions.delimiter} onChange={event => { setPasteOptions(previous => ({ ...previous, delimiter: event.target.value as ParseOptions['delimiter'] })); setSkipPasteErrors(false) }}><option value="auto">{t('auto')}</option><option value="tab">{t('tab')}</option><option value="space">{t('space')}</option><option value=",">,</option><option value=";">;</option></select></label>
         <label className="field">{t('decimal')}<select aria-label={t('decimal')} value={pasteOptions.decimal} onChange={event => { setPasteOptions(previous => ({ ...previous, decimal: event.target.value as ParseOptions['decimal'] })); setSkipPasteErrors(false) }}><option value="auto">{t('auto')}</option><option value=".">.</option><option value=",">,</option></select></label>
@@ -294,8 +292,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
       {pasteProblem && <p className="error" role="alert">{t(pasteProblem)}</p>}
       {pasted.diagnostics.length > 0 && <div className="error" role="alert"><p>{t('reported')}: {pasted.diagnostics.length}</p><ul>{pasted.diagnostics.slice(0, 100).map((diagnostic, index) => <li key={index}>{t('row')} {diagnostic.line}, {t('column')} {diagnostic.column}: {t(`diagnostic.${diagnostic.code}`)} <code>{diagnostic.raw}</code></li>)}</ul></div>}
       {pasted.diagnostics.length > 0 && !pasted.ambiguous && <Check label={`${t('table.skipPasteErrors')} (${pasteBadLines.size})`} value={skipPasteErrors} onChange={setSkipPasteErrors}/>}
-      <div className="row"><button type="button" onClick={() => setPasteText(null)}>{t('cancel')}</button><button type="button" className="primary" disabled={!canPaste} onClick={applyPaste}>{t('table.pasteApply')}</button></div>
-    </section>}</div>
-  </section>
+    </Panel>}
+  </Panel>
 }
 export default DataTable

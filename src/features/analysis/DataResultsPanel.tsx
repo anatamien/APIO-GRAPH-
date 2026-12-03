@@ -1,3 +1,4 @@
+import {ActionButton} from '../../app/controls';
 import {PeakFitReport} from './PeakFitPanel';
 import {importedSnapshot} from '../../domain/importedSnapshots';
 import {memo,useEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react';
@@ -28,10 +29,10 @@ const rowHeight=64;
 const TreeItem=memo(function TreeItem({row,name,description,status,visible,expanded,selected,onPick,onToggle,onVisible,onMenu,t}:{row:TreeRow;name:string;description:string;status?:string;visible?:boolean;expanded?:boolean;selected:boolean;onPick:(key:DataNodeKey)=>void;onToggle:(key:DataNodeKey)=>void;onVisible:(key:DataNodeKey)=>void;onMenu:(key:DataNodeKey)=>void;t:T}){
  const NodeIcon=row.key.startsWith('calculation:')?Sigma:row.key.startsWith('series:')?ChartSpline:Table2;
  return <div id={`data-node-${row.key}`} role="treeitem" aria-level={row.depth} aria-posinset={row.pos} aria-setsize={row.size} aria-selected={selected} aria-expanded={expanded} className="result-tree-row" data-node={row.key} style={{paddingLeft:Math.min(row.depth-1,6)*12+10}} onClick={()=>onPick(row.key)} onContextMenu={e=>{e.preventDefault();onMenu(row.key)}}>
-  {expanded===undefined?<NodeIcon className="result-node-icon" size={16} aria-hidden="true"/>:<button className="result-tree-toggle" tabIndex={-1} aria-label={t(expanded?'data.collapseBranch':'data.expandBranch')} onClick={e=>{e.stopPropagation();onToggle(row.key)}}>{expanded?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>}
+  {expanded===undefined?<NodeIcon className="result-node-icon" size={16} aria-hidden="true"/>:<button className="result-tree-toggle" tabIndex={-1} aria-label={t(expanded?'data.collapseBranch':'data.expandBranch')} onClick={e=>{e.stopPropagation();onToggle(row.key)}} title={t(expanded?'data.collapseBranch':'data.expandBranch')}>{expanded?<ChevronDown size={14}/>:<ChevronRight size={14}/>}</button>}
   <span className="result-tree-caption" title={`${name}\n${description}${status?`\n${t(`data.${status}`)}`:''}`}><strong>{name}</strong><small>{description}</small>{status&&<small className={`result-status ${status}`}>{t(`data.${status}`)}</small>}</span>
-  <span className="result-tree-row-actions">{visible!==undefined&&<button tabIndex={-1} aria-label={`${t(visible?'data.hide':'data.show')} · ${name}`} aria-pressed={visible} onClick={e=>{e.stopPropagation();onVisible(row.key)}}>{visible?<Eye size={15}/>:<EyeOff size={15}/>}</button>}
-  <button tabIndex={-1} aria-label={`${t('data.menu')} · ${name}`} onClick={e=>{e.stopPropagation();onMenu(row.key)}}><MoreHorizontal size={15}/></button></span>
+  <span className="result-tree-row-actions">{visible!==undefined&&<button tabIndex={-1} aria-label={`${t(visible?'data.hide':'data.show')} · ${name}`} aria-pressed={visible} onClick={e=>{e.stopPropagation();onVisible(row.key)}} title={`${t(visible?'data.hide':'data.show')} · ${name}`}>{visible?<Eye size={15}/>:<EyeOff size={15}/>}</button>}
+  <button tabIndex={-1} aria-label={`${t('data.menu')} · ${name}`} onClick={e=>{e.stopPropagation();onMenu(row.key)}} title={`${t('data.menu')} · ${name}`}><MoreHorizontal size={15}/></button></span>
  </div>;
 });
 addTranslations({'data.hide':['Скрыть','Hide'],'data.show':['Показать','Show'],'data.collapseBranch':['Свернуть ветвь','Collapse branch'],'data.expandBranch':['Развернуть ветвь','Expand branch']});
@@ -92,7 +93,7 @@ export function DataResultsPanel({project:p,t,state,selectedSeriesId,onChange,on
  const units=rawUnits&&typeof rawUnits==='object'&&'x'in rawUnits&&'y'in rawUnits&&typeof rawUnits.x==='string'&&typeof rawUnits.y==='string'?{x:rawUnits.x,y:rawUnits.y}:undefined;
  const xUnit=units?.x||p.axes.x.unit,yUnit=units?.y||p.axes.y.unit;
  const scalarUnit=c?.kind==='integral'||c?.kind==='area'?(xUnit||yUnit?`${xUnit||p.axes.x.label||'X'} × ${yUnit||p.axes.y.label||'Y'}`:t('data.unitsUnspecified')):c?.kind==='peaks'?`X: ${xUnit||'—'} · Y: ${yUnit||'—'}`:yUnit||t('data.unitsUnspecified');
- return <Panel title={t('data.results')} className={`data-results-panel${c&&!c.resultDatasetId?' scalar-selection':''}`} t={t} onClose={onClose}>
+ return <Panel title={t('data.results')} className={`data-results-panel${c&&!c.resultDatasetId?' scalar-selection':''}`} t={t} onClose={onClose} footer={busy||error||p.calculations.some(c=>c.status!=='valid')?<>{error&&<p role="alert" className="analysis-error">{t(error)}</p>}{p.calculations.some(c=>c.status!=='valid')&&<ActionButton className="primary full" disabled={busy} onClick={()=>void recalculate()}>{t('data.recalculateAll')}</ActionButton>}{busy&&<div role="status">{t('calculating')}<button onClick={()=>{client.current?.cancel();setBusy(false)}}>{t('cancel')}</button></div>}</>:undefined}>
   <div className="result-panel-navigation"><button disabled={!s&&!c?.display} onClick={()=>s?onProperties(s.id):c&&onAnalysis(undefined,c.id)}><SlidersHorizontal size={16}/>{t('data.properties')}</button><button onClick={onObjects}><Shapes size={16}/>{t('graphObjects')}</button></div>
   <button className="data-add-menu" aria-expanded={adding} onClick={()=>setAdding(!adding)}><Plus size={16}/><span>{t('data.add')}</span><ChevronDown size={16}/></button>
   {adding&&<div className="data-add-options"><button onClick={()=>onImport('file')}>{t('data.import')}</button><button onClick={()=>onImport('text')}>{t('pasteTable')}</button><button onClick={()=>onTable(undefined,true)}>{t('data.manual')}</button><button disabled={(!s&&!d)||c?.status==='invalid'||c?.status==='outdated'} onClick={()=>onAnalysis(s?.id??(d?`dataset:${d.id}`:undefined))}>{t('data.calculate')}</button></div>}
@@ -127,8 +128,6 @@ export function DataResultsPanel({project:p,t,state,selectedSeriesId,onChange,on
    {removing&&plan&&<div role="alertdialog" aria-label={t('delete')} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setRemoving(false)}}}><p>{t('data.removeWarning')}</p><p>{t('data.datasets')}: {plan.datasets.size} · {t('data.calculations')}: {plan.calculations.size}</p>{plan.linked>0&&<p>{t('data.linkWarning')} {plan.linked}</p>}<button autoFocus onClick={()=>setRemoving(false)}>{t('cancel')}</button><button className="danger" onClick={()=>{const key=node.key;onChange('RemoveDataNode',q=>{const box=document.querySelector('.chart-host')?.getBoundingClientRect();return removeDataNode(q,key,true,createCoordinates(q,box?.width??1200,box?.height??800))});setRemoving(false);setMenu(false);setSelected(undefined);onSelect(undefined)}}>{t('confirm')}</button></div>}
    {c&&<div className="result-calculation-details"><small>{t('source')}: {c.sourceDatasetIds.map(did=>index.datasets.get(did)?.name??did).join(', ')}</small>{parameterText(c,t)&&<small>{parameterText(c,t)}</small>}{c.status!=='valid'&&<p className="analysis-note">{t('analysisRetained')}</p>}{typeof c.summary.errorCode==='string'&&<p className="analysis-error">{t(c.summary.errorCode)}</p>}{c.data?.xrd?<XrdReport data={c.data.xrd} t={t}/>:c.data?.peakFit?<PeakFitReport fit={c.data.peakFit} t={t}/>:<Summary summary={c.summary} t={t}/>}{!c.resultDatasetId&&<small>{t('unit')}: {scalarUnit}</small>}</div>}
   </div>}
-  {p.calculations.some(c=>c.status!=='valid')&&<button disabled={busy} onClick={()=>void recalculate()}>{t('data.recalculateAll')}</button>}
-  {busy&&<div role="status">{t('calculating')}<button onClick={()=>{client.current?.cancel();setBusy(false)}}>{t('cancel')}</button></div>}
-  {error&&<p role="alert" className="analysis-error">{t(error)}</p>}
+
  </Panel>;
 }

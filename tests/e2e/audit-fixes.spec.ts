@@ -79,7 +79,7 @@ test('compressed OPJU is identified honestly and its original bytes survive APH 
 
 test('workspace loading is named APIO and tabs keep a main landmark, independent close actions and a rename target',async({page})=>{
  const a=id(),b=id(),p=addPairs(createProject(),[{x:0,y:0},{x:1,y:1}],'Source');
- await page.evaluate(()=>{const state=Object.assign(window,{loadLabels:[] as string[]});new MutationObserver(()=>{const label=document.querySelector('.origin-loading')?.getAttribute('aria-label');if(label)state.loadLabels.push(label)}).observe(document.body,{subtree:true,childList:true})});
+ await page.evaluate(()=>{const state=Object.assign(window,{loadLabels:[] as string[]});new MutationObserver(()=>{const label=document.querySelector('.app-message[role=dialog] h2')?.textContent;if(label)state.loadLabels.push(label)}).observe(document.body,{subtree:true,childList:true})});
  const bytes=await writeWorkspace({id:id(),activeId:a,tabs:[{id:a,label:'First',project:p},{id:b,label:'Second',project:p}]});
  await page.locator('input[type=file]').setInputFiles({name:'Workspace.aph',mimeType:'application/zip',buffer:Buffer.from(bytes)});
  await expect(page.getByRole('tab')).toHaveCount(2);expect(await page.evaluate(()=>Reflect.get(window,'loadLabels') as string[])).toContain('Reading APIO project…');

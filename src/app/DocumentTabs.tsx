@@ -35,11 +35,11 @@ export function DocumentTabs({tabs,activeId,t,onSelect,onClose,onNew,onRename}:{
   }}>
    {tabs.map(tab=>{const name=graphName(tab,t('graph')),extension=name.match(/\.[a-z0-9]{1,5}$/i)?.[0]??'',base=extension?name.slice(0,-extension.length):name;return <div className="document-tab" key={tab.id} data-active={tab.id===activeId}>
     {renaming?.id===tab.id?<input autoFocus id={`graph-tab-${tab.id}`} className="tab-rename" maxLength={300} aria-label={t('renameTab')} value={renaming.name} onFocus={e=>e.target.select()} onChange={e=>setRenaming({...renaming,name:e.target.value})} onBlur={finishRename} onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();finishRename()}if(e.key==='Escape'){e.preventDefault();renameCancelled.current=true;setRenaming(null)}}}/>:<button className="project-name" role="tab" id={`graph-tab-${tab.id}`} aria-controls="graph-editor-panel" aria-selected={tab.id===activeId} aria-label={name} aria-description={tabDirty(tab)?t('unsavedChanges'):undefined} tabIndex={tab.id===activeId?0:-1} title={tab.path??name} onDoubleClick={()=>rename(tab)} onKeyDown={e=>{if(e.key==='F2'){e.preventDefault();e.stopPropagation();rename(tab)}}} onClick={()=>onSelect(tab.id)}><span className="tab-base">{base}</span>{extension&&<span className="tab-extension">{extension}</span>}{tabDirty(tab)&&<b className="dirty-dot" aria-hidden="true">•</b>}</button>}
-    <button className="tab-close" aria-label={`${t('closeGraph')}: ${name}`} title={t('closeGraph')} onClick={()=>onClose(tab.id)}><X size={12}/></button>
+    <button className="tab-close" aria-label={`${t('closeGraph')}: ${name}`} title={t('closeGraph')} onClick={()=>onClose(tab.id)}><X size={16}/></button>
    </div>})}
   </div>
   {overflowing&&<button className="tab-scroll" aria-label={t('nextTabs')} title={t('nextTabs')} disabled={!overflow.right} onClick={()=>scroll(1)}><ChevronRight size={14}/></button>}
-  <button className="new-project-button" aria-label={t('new')} title={t('new')} onClick={onNew}><Plus size={18}/></button>
+  <button className="new-project-button" aria-label={t('new')} title={t('new')} onClick={onNew}><Plus size={16}/></button>
 
   {open&&<div className="tabs-dismiss" onPointerDown={closeMenu}><section role="dialog" aria-label={t('allGraphs')} className="all-graphs-menu glass-menu" onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMenu();return}

@@ -6,7 +6,7 @@ addTranslations({axisPrevious:['Из предыдущей вкладки','From 
 export interface AxisLabelSource {name:string;read:(axis:'x'|'y')=>Promise<string>}
 export function AxisCopyButton({axis,source,onApply,t,disabled=false}:{axis:'x'|'y';source?:AxisLabelSource;onApply:(label:string)=>void;t:T;disabled?:boolean}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
- return <><button type="button" className="axis-copy-button" disabled={!source||disabled||busy} title={source?`${t('axisPrevious')}: ${source.name}`:t('axisPrevious')} onClick={()=>{if(!source)return;setBusy(true);setError(false);void source.read(axis).then(label=>{if(alive.current)onApply(label)}).catch(()=>{if(alive.current)setError(true)}).finally(()=>{if(alive.current)setBusy(false)})}}><Copy size={14}/>{t('axisPrevious')}</button>{error&&<small role="alert">{t('axisPreviousError')}</small>}</>;
+ return <><button type="button" className="axis-copy-button" disabled={!source||disabled||busy} title={source?`${t('axisPrevious')}: ${source.name}`:t('axisPrevious')} onClick={()=>{if(!source)return;setBusy(true);setError(false);void source.read(axis).then(label=>{if(alive.current)onApply(label)}).catch(()=>{if(alive.current)setError(true)}).finally(()=>{if(alive.current)setBusy(false)})}}><Copy size={16}/>{t('axisPrevious')}</button>{error&&<small role="alert">{t('axisPreviousError')}</small>}</>;
 }
 export interface ObjectDestination {id:string;name:string;disabled:boolean}
 export interface ObjectTransferProps {destinations?:ObjectDestination[];onSendObject?:(objectId:string,tabId:string)=>Promise<void>}

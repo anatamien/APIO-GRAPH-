@@ -75,7 +75,7 @@ for(const [width,height] of [[1280,800],[900,650],[700,500]])test(`left tools re
 });
 for(const theme of ['light','dark'] as const)test(`${theme} uses shared typography and leaves scientific SVG and data unchanged`,async({page})=>{
  const p=await load(page);const before=await page.getByTestId('chart').innerHTML();await header(page,'Настройки').click();await page.getByLabel('Тема',{exact:true}).selectOption(theme);await page.getByRole('button',{name:'Закрыть',exact:true}).click();await header(page,'Свойства графика').click();
- await expect(page.locator('.panel-header h2')).toHaveCSS('font-size','16px');await expect(page.locator('.graph-properties')).toHaveCSS('width','380px');if(theme==='dark')await expect(page.locator('.app')).toHaveCSS('background-color','rgb(0, 0, 0)');
+ await expect(page.locator('.panel-header h2')).toHaveCSS('font-size','15px');await expect(page.locator('.graph-properties')).toHaveCSS('width','348px');if(theme==='dark')await expect(page.locator('.app')).toHaveCSS('background-color','rgb(0, 0, 0)');
  expect(await page.getByTestId('chart').innerHTML()).toBe(before);expect((await saved(page)).datasets).toEqual(p.datasets);
 });
 for(const language of ['ru','en'])test(`visual journal labels and legend roundtrip/export remain correct (${language})`,async({page},info)=>{

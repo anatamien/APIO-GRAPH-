@@ -1,6 +1,9 @@
+import {ParameterGroup,ContextHelp} from '../../app/controls';
+import {OperationSelect,OperationMenu} from './AnalysisNavigation';
+import {AnalysisActions} from './AnalysisActions';
 import {analysisPreferences} from '../settings/toolPreferences';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Plus,Trash2,ListTree} from 'lucide-react';
+import {Plus,Trash2} from 'lucide-react';
 import {Panel,Field,Select,Check,NumberField,type T} from '../../app/controls';
 import type {CalculationKind,ProjectDocument,XY} from '../../domain/model';
 import {MathError,type CalculationResult} from '../../domain/math';
@@ -8,7 +11,7 @@ import {dependencyIndex,datasetUnits,seriesByDataset} from '../../domain/depende
 import {AnalysisWorkerClient} from './workerClient';
 import {calculationInputsUnchanged} from './recalculation';
 import {applySignalResult} from './signalOperations';
-import {analysisOperations,Summary,type AnalysisPanelProps} from './AnalysisPanel';
+import {Summary,type AnalysisPanelProps} from './AnalysisPanel';
 import {PeakResultsTable} from './PeakResultsTable';
 import './signalTranslations';
 import './signals.css';
@@ -19,7 +22,7 @@ const savedText=(value:unknown)=>typeof value==='number'?String(value):'';
 function Nodes({nodes,onChange,t,bounds}:{nodes:XY[];onChange:(nodes:XY[])=>void;t:T;bounds:readonly number[]}){
  const [scroll,setScroll]=useState(0),first=Math.max(0,Math.floor(scroll/52)-1),last=Math.min(nodes.length,first+7);
  return <div className="signal-nodes"><div className="signal-node-head"><span>X</span><span>Y</span><span/></div>
-  <div className="signal-node-scroll" onScroll={e=>setScroll(e.currentTarget.scrollTop)}><div style={{height:first*52}}/>{nodes.slice(first,last).map((n,at)=>{const i=first+at;return <div className="signal-node-row" key={i}><NumberField label={`X ${i+1}`} value={n.x} onChange={x=>onChange(nodes.map((a,j)=>j===i?{...a,x}:a))}/><NumberField label={`Y ${i+1}`} value={n.y} onChange={y=>onChange(nodes.map((a,j)=>j===i?{...a,y}:a))}/><button aria-label={`${t('signal.removeNode')} ${i+1}`} onClick={()=>onChange(nodes.filter((_,j)=>j!==i))}><Trash2 size={14}/></button></div>})}<div style={{height:(nodes.length-last)*52}}/></div>
+  <div className="signal-node-scroll" onScroll={e=>setScroll(e.currentTarget.scrollTop)}><div style={{height:first*52}}/>{nodes.slice(first,last).map((n,at)=>{const i=first+at;return <div className="signal-node-row" key={i}><NumberField label={`X ${i+1}`} value={n.x} onChange={x=>onChange(nodes.map((a,j)=>j===i?{...a,x}:a))}/><NumberField label={`Y ${i+1}`} value={n.y} onChange={y=>onChange(nodes.map((a,j)=>j===i?{...a,y}:a))}/><button aria-label={`${t('signal.removeNode')} ${i+1}`} onClick={()=>onChange(nodes.filter((_,j)=>j!==i))} title={`${t('signal.removeNode')} ${i+1}`}><Trash2 size={14}/></button></div>})}<div style={{height:(nodes.length-last)*52}}/></div>
   <button onClick={()=>onChange([...nodes,{x:nodes.length===0?bounds[0]:nodes.length===1?bounds[1]:(bounds[0]/2+bounds[1]/2),y:0}])}><Plus size={14}/>{t('signal.addNode')}</button>
  </div>;
 }
@@ -78,12 +81,14 @@ export function SignalAnalysisPanel({project:p,onChange,t,onClose,sourceSeriesId
  }
  function apply(){if(!preview)return;try{if(document.querySelector('.signal-analysis-panel [aria-invalid=true]'))throw new MathError('SIGNAL_PARAMETER');if(!calculationInputsUnchanged(p,preview.snapshot))throw new MathError('MATH_PREVIEW_STALE');const title=name.trim()||`${t(operation)} · ${dataset?.name??''}`;let appliedId:string|undefined;onChange(editing?'UpdateCalculation':'AddSignalResult',q=>{if(!calculationInputsUnchanged(q,preview.snapshot))throw new MathError('MATH_PREVIEW_STALE');const next=applySignalResult(q,sourceId,operation,preview.parameters,preview.result,title,editing?.id);appliedId=editing?.id??next.calculations.at(-1)?.id;return next});if(appliedId)setConfirmedId(appliedId);cancel()}catch(reason){setError(reason instanceof MathError?reason.code:'MATH_WORKER_FAILURE')}}
  const confirmed=p.calculations.find(c=>c.id===confirmedId),peaks=preview?.result.data?.peaks??confirmed?.data?.peaks;
- return <Panel title={t('analysis')} className="analysis-panel signal-analysis-panel" t={t} onClose={onClose}>
+ return <Panel title={t(operation)} className="analysis-panel signal-analysis-panel" t={t} onClose={onClose} headerControl={!editing&&<OperationSelect operation={operation} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={operation} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions error={error?t(error):undefined} busy={busy} canRun={!!dataset?.points.length&&(!calculationId||!!editing)} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview?apply:undefined} runLabel={t('run.'+operation)} applyLabel={t(editing?'apply':'addResult')} reason={t('noData')} hint={t('uiResultCurrent')} t={t}/>}>
   <div className="signal-parameters" onInputCapture={e=>{if(!(e.target as Element).closest('.signal-source-visibility')){cancel();setError('')}}}>
-  {onDataResults&&<button className="signal-return" onClick={onDataResults}><ListTree size={15}/>{t('data.results')}</button>}
-  {editing?<><p className="analysis-note">{t('data.edit')} · {t(operation)}</p><p className="signal-source">{t('source')}: {dataset?.name}</p></>:<><Select label={t('operation')} value={operation} items={analysisOperations.map(kind=>[kind,t(kind)])} onChange={value=>onOperation(value as CalculationKind)}/><Select label={t('sourceSeries')} value={sourceId} items={options.length?options:[['',t('noData')]]} onChange={id=>{setSourceId(id);onSourcePicked?.(id)}}/></>}
+
+  <ParameterGroup title={t('source')}>
+  {editing?<><p className="analysis-note">{t('data.edit')} · {t(operation)}</p><p className="signal-source">{t('source')}: {dataset?.name}</p></>:<><Select layout="stack" label={t('sourceSeries')} value={sourceId} items={options.length?options:[['',t('noData')]]} onChange={id=>{setSourceId(id);onSourcePicked?.(id)}}/></>}
   {series&&<div className="signal-source-visibility"><Check label={t('analysisSourceVisibility')} value={series.visible} onChange={visible=>onChange('SetSeriesVisibility',q=>({...q,series:q.series.map(s=>s.id===series.id?{...s,visible}:s)}))}/></div>}
   {dataset&&<p className="analysis-note">{t('analysisSourceCount').replace('{n}',String(dataset.points.length))}</p>}
+  </ParameterGroup><ParameterGroup title={t('uiParameters')}>
   {operation==='baseline'&&<>
    <Select label={t('signal.method')} value={method} items={['manual','polynomial','asls'].map(m=>[m,t(`signal.${m}`)])} onChange={setMethod}/>
    {method==='manual'&&<><p className="analysis-note">{t('signal.nodeHint')}</p><Check label={t('signal.pickNodes')} value={pickNodes} onChange={setPickNodes}/><Nodes nodes={nodes} onChange={setNodes} t={t} bounds={bounds}/><Check label={t('signal.extrapolate')} value={extrapolate} onChange={setExtrapolate}/></>}
@@ -98,10 +103,10 @@ export function SignalAnalysisPanel({project:p,onChange,t,onClose,sourceSeriesId
   {operation==='area'&&<><p className="analysis-note">{t('signal.rangeHint')}</p><Select label={t('signal.level')} value={zeroLevel} items={['zero','dataset'].map(v=>[v,t(v==='zero'?'signal.zero':'signal.reference')])} onChange={setZeroLevel}/>{zeroLevel==='dataset'&&<Select label={t('signal.baselineSource')} value={baselineId} items={[['',t('noData')],...p.datasets.filter(d=>!index.producers.has(d.id)||index.producers.get(d.id)?.status==='valid').map(d=>[d.id,d.name] as [string,string])]} onChange={setBaselineId}/>}</>}
   {(operation==='area'||operation==='peaks'&&rangeMode)&&<div className="analysis-grid"><Field label={t('rangeMin')}><input aria-label={t('rangeMin')} inputMode="decimal" value={minText} onChange={e=>setMinText(e.target.value)}/></Field><Field label={t('rangeMax')}><input aria-label={t('rangeMax')} inputMode="decimal" value={maxText} onChange={e=>setMaxText(e.target.value)}/></Field></div>}
   {(operation!=='baseline'||method==='asls')&&<><Check label={t('sortCopy')} value={sortCopy} onChange={setSortCopy}/><Select label={t('duplicates')} value={duplicates} items={['reject','mean','median'].map(v=>[v,t(v)])} onChange={setDuplicates}/></>}
-  <div className="analysis-actions"><button className="primary" disabled={busy||!dataset?.points.length||!!calculationId&&!editing} onClick={()=>void run()}>{t(busy?'calculating':'signal.preview')}</button><button onClick={busy?cancel:onClose}>{t('cancel')}</button></div>
-  <p className="analysis-note">{t('signal.previewHint')}</p>{error&&<p role="alert" className="analysis-error">{t(error)}</p>}
+
+  </ParameterGroup><ContextHelp label={t('uiMethodHelp')}>{t('signal.previewHint')}</ContextHelp>
   </div>
-  {preview&&<div className="signal-preview" aria-label={t('preview')}><Summary summary={preview.result.summary} t={t}/><Field label={t('name')}><input value={name} onChange={e=>setName(e.target.value)} placeholder={`${t(operation)} · ${dataset?.name??''}`}/></Field><button className="primary" onClick={apply}>{t(editing?'apply':'addResult')}</button></div>}
+  {preview&&<div className="signal-preview" aria-label={t('preview')}><Summary summary={preview.result.summary} t={t}/><Field label={t('name')}><input value={name} onChange={e=>setName(e.target.value)} placeholder={`${t(operation)} · ${dataset?.name??''}`}/></Field></div>}
   {operation==='area'&&!preview&&confirmed&&<div className="signal-preview"><p className="analysis-note">{t('signal.confirmed')} · {t(`data.${confirmed.status}`)}</p><Summary summary={confirmed.summary} t={t}/></div>}
   {operation==='area'&&(preview||confirmed)&&<p className="analysis-note">{t('unit')}: {dataset?`${datasetUnits(p,dataset.id).x||'X'} × ${datasetUnits(p,dataset.id).y||'Y'}`:'X × Y'}</p>}
   {peaks&&<>{!preview&&<p className="analysis-note">{t('signal.confirmed')}</p>}<PeakResultsTable peaks={peaks} t={t} onReveal={peak=>{const old=interaction?.getSnapshot();if(old)interaction?.set({...old,highlight:peak});onRevealPeak?.(peak)}}/></>}

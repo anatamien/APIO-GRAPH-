@@ -14,7 +14,7 @@ for(const [width,height] of [[1280,800],[900,650],[700,500]])test(`interface mat
    const en=language==='en',header=(name:string)=>page.locator('header').getByRole('button',{name,exact:true});
    await header(en?'Graph properties':'Свойства графика').click();const panel=page.locator('.graph-properties'),body=panel.locator('.panel-body');await expect(panel).toBeVisible();
    await expect(page.locator('.app')).toHaveCSS('background-color',dark?'rgb(0, 0, 0)':'rgb(246, 246, 247)');
-   await expect(panel.locator('h2')).toHaveCSS('font-size','16px');await expect(panel.getByLabel(en?'Show legend':'Показывать легенду',{exact:true})).toBeChecked();
+   await expect(panel.locator('h2')).toHaveCSS('font-size','15px');await expect(panel.getByLabel(en?'Show legend':'Показывать легенду',{exact:true})).toBeChecked();
    expect(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
    await header(en?'Data table':'Таблица').click();const table=page.locator('.data-panel');await expect(table).toBeVisible();expect(await table.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);await expect(table.getByRole('button',{name:en?'Add data to graph':'Добавить данные к графику',exact:true})).toBeVisible();await header(en?'Graph properties':'Свойства графика').click();
    for(const button of await page.locator('header>button').all()){const b=(await button.boundingBox())!;expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(width)}

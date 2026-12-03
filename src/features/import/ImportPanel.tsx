@@ -1,3 +1,5 @@
+import {ActionButton} from '../../app/controls';
+import {X,ArrowLeftRight} from 'lucide-react';
 import {measurementRow,uncertaintyIssue,type MeasurementMapping} from './uncertaintyMapping';
 import '../inspector/UncertaintyEditor';
 import { useId, useMemo, useState } from 'react'
@@ -10,9 +12,9 @@ import type { ParseOptions } from './parser'
 import {openFile} from '../../platform/files'
 import type {OpenedFile} from '../../platform/files'
 import {decodeText} from './parser'
-import {Check} from '../../app/controls'
+import {Check,Panel,ParameterGroup} from '../../app/controls'
 
-addTranslations({
+addTranslations({'import.parseOptions':['Чтение текста','Text parsing'],'import.chooseColumns':['Укажите существующие столбцы X и Y.','Choose existing X and Y columns.'],'import.skipRequired':['Проверьте ошибки и подтвердите пропуск ошибочных строк.','Review the errors and confirm skipping invalid rows.'],
   'common.close': ['Закрыть', 'Close'], 'common.cancel': ['Отмена', 'Cancel'], 'common.auto': ['Авто', 'Auto'],
   'import.chooseFile': ['Выбрать файл', 'Choose file'],
   'import.changeFile': ['Выбрать другой файл', 'Choose another file'],
@@ -57,7 +59,7 @@ export interface ImportPanelProps {
 type Mapping = MeasurementMapping
 
 export function ImportPanel({onBlank, text, setText, name, onImport, project, t, onClose, onFile, source, standalone=false, initialDestination,lockDestination=false }: ImportPanelProps) {
-  const titleId = useId()
+  const reasonId = useId()
   const modeName = useId()
   const [options, setOptions] = useState<ParseOptions>({ delimiter: 'auto', decimal: 'auto', header: 'auto', skipRows: 0, comments: false })
   const [mappings, setMappings] = useState<Mapping[]>([{ x: 0, y: 1 }])
@@ -117,13 +119,12 @@ export function ImportPanel({onBlank, text, setText, name, onImport, project, t,
     onImport(next)
   }
 
-  return <section className={`panel import-panel ${standalone?'standalone-import':''}`} role="dialog" aria-labelledby={titleId}>
-    <div className="panel-header"><div><h2 id={titleId}>{t(source==='file'?'import.fileTitle':standalone?'import.pasteTitle':'import.title')}</h2>{name && <p>{name}</p>}</div><button type="button" aria-label={t('common.close')} onClick={onClose}>×</button></div>
-    <div className="panel-body">{(source==='file'||!standalone)&&<button type="button" className="file-picker" onClick={()=>void (async()=>{try{const file=await openFile('data');if(file){if(onFile)await onFile(file);else setText(decodeText(file.bytes));setSkipErrors(false);setError('')}}catch(e){setError(String(e))}})()}>{t(source==='file'?'import.changeFile':'import.chooseFile')}</button>}
+  const reason=pending?t('import.parsing'):parseError?t('import.parseFailure'):table.ambiguous?t('import.ambiguous'):!validMapping?t('import.chooseColumns'):!usable.length?t('import.noValidRows'):!skipErrors&&table.diagnostics.length+uncertaintyDiagnostics.count?t('import.skipRequired'):!canBuild?t('import.noValidRows'):'';
+  return <Panel title={t(source==='file'?'import.fileTitle':standalone?'import.pasteTitle':'import.title')} t={t} role="dialog" className={`import-panel ${standalone?'standalone-import':''}`} fullPage={standalone} onClose={onClose} footer={<>{error&&<p className="error" role="alert">{error}</p>}{reason&&<small id={reasonId} className="import-build-reason">{reason}</small>}<small className="muted">{t(mode==='new'?'import.newProject':'import.append')}</small><div className="analysis-actions"><ActionButton type="button" className="primary" disabled={!canBuild} aria-describedby={reason?reasonId:undefined} title={reason||undefined} onClick={build}>{t('import.build')}</ActionButton><button type="button" onClick={onClose}>{t('common.cancel')}</button></div></>}>{name&&<p className="import-source-name" title={name}>{name}</p>}{(source==='file'||!standalone)&&<button type="button" className="file-picker" onClick={()=>void (async()=>{try{const file=await openFile('data');if(file){if(onFile)await onFile(file);else setText(decodeText(file.bytes));setSkipErrors(false);setError('')}}catch(e){setError(String(e))}})()}>{t(source==='file'?'import.changeFile':'import.chooseFile')}</button>}
     {source==='text'&&<><label className="field">{t('import.sourceText')}<textarea aria-label={t('import.sourceText')} readOnly={excerpt} value={excerpt ? text.slice(0,20000).split('\n').slice(0,100).join('\n') : text} rows={6} spellCheck={false} onChange={event => { setText(event.target.value); setSkipErrors(false) }} /></label>
     {excerpt && <><p className="muted">{t('import.sourceExcerpt')}</p><button type="button" onClick={()=>setFullSource(true)}>{t('import.editFullSource')}</button></>}</>}
     {pending && <p role="status">{t('import.parsing')}</p>}{parseError && <p role="alert" className="error">{t(parseError)}</p>}
-    <div className="fields">
+    <ParameterGroup title={t('import.parseOptions')}><div className="fields">
       <label className="field">{t('import.delimiter')}<select aria-label={t('import.delimiter')} value={options.delimiter} onChange={event => updateOptions({ delimiter: event.target.value as ParseOptions['delimiter'] })}>
         <option value="auto">{t('common.auto')}</option><option value="space">{t('import.space')}</option><option value="tab">{t('import.tab')}</option><option value=",">{t('import.comma')}</option><option value=";">{t('import.semicolon')}</option>
       </select></label>
@@ -131,13 +132,13 @@ export function ImportPanel({onBlank, text, setText, name, onImport, project, t,
       <label className="field">{t('import.header')}<select aria-label={t('import.header')} value={String(options.header)} onChange={event => updateOptions({ header: event.target.value === 'auto' ? 'auto' : event.target.value === 'true' })}><option value="auto">{t('common.auto')}</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></select></label>
       <label className="field">{t('import.skipRows')}<input aria-label={t('import.skipRows')} type="number" min={0} step={1} value={options.skipRows} onChange={event => updateOptions({ skipRows: Math.max(0, Number(event.target.value) || 0) })} /></label>
       <Check label={t('import.comments')} value={!!options.comments} onChange={comments=>updateOptions({comments})}/>
-    </div>
+    </div></ParameterGroup>
     <fieldset><legend>{t('import.mapping')}</legend>{mappings.map((mapping, index) => <div className="mapping-row" key={index}>
       <label>X<select aria-label={`${t('import.xColumn')} ${index + 1}`} value={mapping.x} onChange={event => updateMapping(index, { x: Number(event.target.value) })}>{Array.from({ length: Math.max(columns, 2) }, (_, column) => <option value={column} key={column}>{columnName(column)}</option>)}</select></label>
-      <button type="button" title={t('import.swap')} aria-label={`${t('import.swap')} ${index + 1}`} onClick={() => updateMapping(index, { x: mapping.y, y: mapping.x })}>⇄</button>
+      <button type="button" title={t('import.swap')} aria-label={`${t('import.swap')} ${index + 1}`} onClick={() => updateMapping(index, { x: mapping.y, y: mapping.x })}><ArrowLeftRight size={16}/></button>
       <label>Y<select aria-label={`${t('import.yColumn')} ${index + 1}`} value={mapping.y} onChange={event => updateMapping(index, { y: Number(event.target.value) })}>{Array.from({ length: Math.max(columns, 2) }, (_, column) => <option value={column} key={column}>{columnName(column)}</option>)}</select></label>
       <details className="uncertainty-mapping"><summary>{t('uncertaintySource')}</summary><div className="row">{(['errorX','errorY'] as const).map(key=><label className="field" key={key}>Δ{key==='errorX'?'X':'Y'}<select aria-label={`${t('uncertaintyColumn')} Δ${key==='errorX'?'X':'Y'} ${index+1}`} value={mapping[key]??-1} onChange={e=>updateMapping(index,{[key]:Number(e.target.value)<0?undefined:Number(e.target.value)})}><option value={-1}>{t('uncertaintyNone')}</option>{Array.from({length:columns},(_,column)=><option value={column} key={column}>{columnName(column)}</option>)}</select></label>)}</div></details>
-      {mappings.length > 1 && <button type="button" aria-label={`${t('import.removeMapping')} ${index + 1}`} onClick={() => setMappings(previous => previous.filter((_, position) => position !== index))}>×</button>}
+      {mappings.length > 1 && <button type="button" aria-label={`${t('import.removeMapping')} ${index + 1}`} onClick={() => setMappings(previous => previous.filter((_, position) => position !== index))} title={`${t('import.removeMapping')} ${index + 1}`}><X size={16}/></button>}
     </div>)}<button type="button" disabled={columns < 2} onClick={() => setMappings(previous => [...previous, { x: 0, y: Math.min(columns - 1, previous.length + 1) }])}>{t('import.addMapping')}</button></fieldset>
     <p className="muted" aria-live="polite">{t('import.rows')}: {table.rows.length} · {t('import.validRows')}: {usable.length} · {t('import.problems')}: {table.diagnostics.length}</p>
     {table.ambiguous && <p className="error" role="alert">{t('import.ambiguous')}</p>}
@@ -148,8 +149,6 @@ export function ImportPanel({onBlank, text, setText, name, onImport, project, t,
     {table.diagnostics.length+uncertaintyDiagnostics.count > 0 && !table.ambiguous && <Check label={`${t('import.skipConsent')} (${badLines.size})`} value={skipErrors} onChange={setSkipErrors}/>}
     {onBlank&&mode==='new'&&<button type="button" className="blank-sheet-action" onClick={onBlank}>{t('blankSheet')}</button>}
     {lockDestination?<p className="muted">{t('import.append')}</p>:<fieldset className="import-destination"><legend>{t('import.destination')}</legend><label className="check"><input type="radio" name={modeName} checked={mode === 'new'} onChange={() => setMode('new')} /><span>{t('import.newProject')}</span></label><label className="check"><input type="radio" name={modeName} checked={mode === 'append'} onChange={() => setMode('append')} /><span>{t('import.append')}</span></label></fieldset>}
-    {error && <p className="error" role="alert">{error}</p>}
-    <div className="row"><button type="button" onClick={onClose}>{t('common.cancel')}</button><button type="button" className="primary" disabled={!canBuild} onClick={build}>{t('import.build')}</button></div></div>
-  </section>
+  </Panel>
 }
 export default ImportPanel

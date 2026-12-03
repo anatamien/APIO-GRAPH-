@@ -4,7 +4,7 @@
 
 **Scientific data. Precise graphs.**
 
-![Version 1.4.0](https://img.shields.io/badge/version-1.4.0-365C86)
+![Version 1.4.1](https://img.shields.io/badge/version-1.4.1-365C86)
 ![Windows x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20%C2%B7%20x64-202024)
 ![GPLv3](https://img.shields.io/badge/license-GPLv3-698464)
 
@@ -30,6 +30,10 @@ APIO GRAPH is a desktop graphing tool for students, researchers and engineers wo
 - **Prepare graphs for reports and publications:** customize scientific labels, uncertainties and annotations, then export vector SVG or raster PNG/JPEG with size and DPI settings, including monochrome output.
 
 For some 2D plotting and analysis tasks, APIO GRAPH may serve as a free, open-source alternative to OriginLab Origin or OriginPro. **It is not a feature-complete Origin replacement.** Viewing and transferring Origin content is experimental and limited to documented supported objects; see [Origin compatibility](docs/11-ORIGIN-COMPATIBILITY.md).
+
+## New in 1.4.1
+
+Compact, resizable panels across all analysis and editing workflows; consistent light/True Black controls; pinned actions, direct axis symbols and clearer table formatting. Invalid numeric drafts and outdated previews cannot be applied. Scientific data, Undo/Redo and older APH projects remain supported. [Interface guide and verification](docs/16-COMPACT-UI.md).
 
 ## Features
 
@@ -63,14 +67,14 @@ Open **Graph properties → Data and results** to follow each dataset through it
 
 ## Install on Windows
 
-Download **[APIO-GRAPH-1.4.0-windows-x64-offline-setup.exe](https://github.com/anatamien/APIO-GRAPH-/releases/download/v1.4.0/APIO-GRAPH-1.4.0-windows-x64-offline-setup.exe)** from [Releases](https://github.com/anatamien/APIO-GRAPH-/releases/latest) and run it. Choose English or Russian. The installer installs for the current user, adds a Start menu entry and registers `.aph` projects.
+Download **[APIO-GRAPH-1.4.1-windows-x64-offline-setup.exe](https://github.com/anatamien/APIO-GRAPH-/releases/download/v1.4.1/APIO-GRAPH-1.4.1-windows-x64-offline-setup.exe)** from [Releases](https://github.com/anatamien/APIO-GRAPH-/releases/latest) and run it. Choose English or Russian. The installer installs for the current user, adds a Start menu entry and registers `.aph` projects.
 
 The Microsoft WebView2 offline installer is included. End users do not need to separately download WebView2, Node.js, Rust, Visual Studio or development tools. Initial installation can run without internet access. The distribution target is **Windows 10/11 x64**; this is not a Windows 7, ARM64 or macOS installer. Enterprise policies can restrict software installation.
 
 This release is **not Authenticode-signed**. Windows may display an unknown-publisher or SmartScreen prompt. Verify file integrity against `SHA256SUMS.txt` from the same release; a checksum is not a publisher signature.
 
 ```powershell
-Get-FileHash .\APIO-GRAPH-1.4.0-windows-x64-offline-setup.exe -Algorithm SHA256
+Get-FileHash .\APIO-GRAPH-1.4.1-windows-x64-offline-setup.exe -Algorithm SHA256
 ```
 
 Your datasets, `.aph` documents and exported figures remain yours. The application's code license does not apply to your scientific data.
@@ -85,7 +89,7 @@ Your datasets, `.aph` documents and exported figures remain yours. The applicati
 
 **Can it open Origin or OriginPro projects?** Experimental Origin viewing and partial transfer are available for supported content. Unsupported objects and formats remain limited; complete visual or analytical compatibility is not guaranteed. See [the compatibility details](docs/11-ORIGIN-COMPATIBILITY.md).
 
-**Does it run on macOS or Linux?** The published 1.3.5 installer is for Windows 10/11 x64 only. A tested macOS or Linux release is not provided.
+**Does it run on macOS or Linux?** The published Windows installer is for Windows 10/11 x64 only. A tested macOS or Linux release is not provided.
 
 ## Build from source
 
@@ -104,7 +108,7 @@ pnpm tauri build --ci --bundles nsis -- --locked
 
 Output: `src-tauri/target/release/bundle/nsis/`. The build machine needs internet access to obtain dependencies, NSIS and the Microsoft runtime. End users do not need those downloads.
 
-The source includes a macOS target. A currently verified, signed/notarized macOS 1.4.0 distribution is not provided; Windows release acceptance does not establish macOS compatibility.
+The source includes a macOS target. A currently verified, signed/notarized macOS 1.4.1 distribution is not provided; Windows release acceptance does not establish macOS compatibility.
 
 ## Verification
 

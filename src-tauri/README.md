@@ -28,7 +28,7 @@ Signing and notarization require the publisher's certificates and configuration.
 Build products are ignored by Git. Platform compatibility must be verified on
 each operating system before a release.
 
-The Windows 1.0.0 NSIS configuration embeds Microsoft's offline WebView2 installer,
+The Windows NSIS configuration embeds Microsoft's offline WebView2 installer,
 uses current-user installation and includes GPLv3 plus dependency license notices.
 No development toolchain is required on end-user machines. The initial distribution
 is unsigned; signing requires the publisher's certificate or signing service.

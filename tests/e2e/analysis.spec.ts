@@ -1,3 +1,4 @@
+import {analysisRunLabel} from './helpers';
 import {downloadedGraph} from './projectDownload';
 import {enterEditor} from './helpers';
 import { readFile } from 'node:fs/promises';
@@ -30,7 +31,7 @@ async function savedFile(page: Page) {
 const saved = async (page: Page) => (await savedFile(page)).project;
 const summaryValue = (panel: Locator, label: string) => panel.locator('dt').filter({ hasText: new RegExp(`^${label}$`) }).first().locator('..').locator('dd');
 async function calculate(panel: Locator) {
-  await panel.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await panel.getByRole('button', { name: analysisRunLabel, exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Добавить результат', exact: true })).toBeVisible();
 }
 async function numberField(panel: Locator, name: string, value: number) {
@@ -69,10 +70,10 @@ test('MTH-T01/15 actual Worker preview and running cancellation create no histor
   await page.route('**/analysis.worker.ts*', async route => { await gate; await route.continue().catch(() => {}); });
   try {
     await panel.getByLabel('Операция', { exact: true }).selectOption('statistics');
-    await panel.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+    await panel.getByRole('button', { name: analysisRunLabel, exact: true }).click();
     await expect(panel.getByRole('button', { name: 'Вычисление…', exact: true })).toBeDisabled();
     await panel.getByRole('button', { name: 'Отмена', exact: true }).click();
-    await expect(panel.getByRole('button', { name: 'Рассчитать', exact: true })).toBeEnabled();
+    await expect(panel.getByRole('button', { name: analysisRunLabel, exact: true })).toBeEnabled();
     await expect(panel.getByRole('button', { name: 'Добавить результат', exact: true })).toHaveCount(0);
   } finally { release(); await page.unroute('**/analysis.worker.ts*'); }
   const cancelled = await saved(page);
@@ -140,7 +141,7 @@ test('MTH-T06/07 uneven-X SG reproduces a quadratic and rejects an even window b
   await panel.getByLabel('Операция', { exact: true }).selectOption('savitzky-golay');
   await numberField(panel, 'Окно наблюдений', 4);
   await numberField(panel, 'Степень полинома', 2);
-  await panel.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await panel.getByRole('button', { name: analysisRunLabel, exact: true }).click();
   await expect(panel.getByRole('alert')).toContainText('нечетным');
   expect((await saved(page)).calculations).toHaveLength(0);
   await numberField(panel, 'Окно наблюдений', 5);
@@ -163,10 +164,10 @@ test('MTH-T09 sorting and duplicate aggregation are explicit and never reorder s
   await panel.getByLabel('Операция', { exact: true }).selectOption('savitzky-golay');
   await numberField(panel, 'Окно наблюдений', 3);
   await numberField(panel, 'Степень полинома', 2);
-  await panel.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await panel.getByRole('button', { name: analysisRunLabel, exact: true }).click();
   await expect(panel.getByRole('alert')).toContainText('не упорядочены');
   await panel.getByLabel('Сортировать рабочую копию', { exact: true }).check();
-  await panel.getByRole('button', { name: 'Рассчитать', exact: true }).click();
+  await panel.getByRole('button', { name: analysisRunLabel, exact: true }).click();
   await expect(panel.getByRole('alert')).toContainText('повторяющиеся X');
   await panel.getByLabel('Повторяющиеся X', { exact: true }).selectOption('mean');
   await calculate(panel);

@@ -10,6 +10,7 @@ import {ColorPicker} from './ColorPicker';
 import {addTranslations} from '../../app/i18n';
 import {removeDataNode} from '../../domain/dependencies';
 addTranslations({graphProperties:['Свойства графика','Graph properties'],currentSeries:['Текущая серия','Current series'],displayGroup:['Отображение','Display'],lineGroup:['Линия','Line'],markerGroup:['Маркеры','Markers'],advancedGroup:['Дополнительные свойства','Advanced properties'],modeLine:['Линия','Line'],modePoints:['Точки','Points'],modeBoth:['Оба','Both'],showPoints:['Показывать точки','Show points']});
+addTranslations({uiSourceDetails:['Сведения об источнике','Source details']});
 addTranslations({chooseSeries:['Выберите серию','Choose a series'],seriesUnavailable:['Результат недоступен:','Result unavailable:'],seriesOutdated:['нужен перерасчёт','recalculation required'],seriesInvalid:['ошибка расчёта','calculation error'],seriesColorHint:['Цвет линии и контура маркеров. Заливка настраивается ниже.','Line and marker outline color. Set the fill below.']});
 export function SeriesPanel({project:p,t,onSelect,onClose,onChange,selectedId,onObjects,onDataResults,onHistogram}:{project:ProjectDocument;t:T;onSelect:(id:string)=>void;onClose:()=>void;onChange:(label:string,fn:(p:ProjectDocument)=>ProjectDocument)=>void;selectedId?:string;onObjects?:()=>void;onDataResults?:()=>void;onHistogram?:(source:string,calculationId?:string)=>void}){
  const s=p.series.find(s=>s.id===selectedId);
@@ -19,11 +20,11 @@ export function SeriesPanel({project:p,t,onSelect,onClose,onChange,selectedId,on
  const calculation=p.calculations.find(calc=>calc.resultDatasetId===s?.datasetId);
  return <Panel title={t('graphProperties')} className="inspector graph-properties" t={t} onClose={onClose}>
   {onDataResults&&<button className="object-list-button" onClick={onDataResults}>{t('data.results')}</button>}
-  {onObjects&&<button className="object-list-button" aria-label={t('graphObjects')} onClick={onObjects}><Shapes size={17}/>{t('graphObjects')} ({p.objects.length})</button>}
+  {onObjects&&<button className="object-list-button" aria-label={t('graphObjects')} onClick={onObjects} title={t('graphObjects')}><Shapes size={17}/>{t('graphObjects')} ({p.objects.length})</button>}
   {p.series.length>0&&<Select label={t('currentSeries')} value={s?.id??''} items={[...(!s?[["",t('chooseSeries')] as [string,string]]:[]),...p.series.map(s=>[s.id,s.name+(s.visible?'':` · ${t('hiddenSeries')}`)] as [string,string])]} onChange={onSelect}/>}
   <ScientificStyleEditor project={p} series={s} onChange={onChange} t={t}/>
   {s?<>
-   <small className="muted series-identity" title={s.id}>ID · {s.id}</small>
+   <details className="source-metadata"><summary>{t('uiSourceDetails')}</summary><small title={s.id}>ID · {s.id}</small></details>
    {calculation&&calculation.status!=='valid'&&<p role="status" className="notice">{t('seriesUnavailable')} {t(calculation.status==='outdated'?'seriesOutdated':'seriesInvalid')}{typeof calculation.summary.errorCode==='string'?` · ${calculation.summary.errorCode}`:''}</p>}
    <Fragment key={s.id}>
    <section className="control-section"><h3>{t('displayGroup')}</h3><PlotTypeEditor project={p} series={s} t={t} onChange={onChange} onHistogram={()=>onHistogram?.(s.id,calculation?.kind==='histogram'?calculation.id:undefined)}/>

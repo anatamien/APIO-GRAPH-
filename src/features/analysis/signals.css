@@ -19,10 +19,10 @@
 .peak-results h3{font-size:var(--value-size);font-weight:600;margin:0}
 .peak-commands{display:flex;flex-wrap:wrap;gap:4px}
 .peak-commands button{font-size:var(--caption-size);padding:5px 7px;min-height:30px;border:1px solid var(--line)}
-.peak-table-scroll{max-height:230px;min-height:64px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:9px;outline-offset:-2px}
+.peak-table-scroll{max-height:230px;min-height:64px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--field-radius);outline-offset:-2px}
 .peak-table-scroll table{width:max-content;min-width:100%;font-size:var(--caption-size)}
 .peak-table-scroll th,.peak-table-scroll td{height:32px;padding:4px 8px;white-space:nowrap}
 .peak-table-scroll tbody tr{cursor:pointer}
 .peak-table-scroll tr[aria-selected=true]{background:var(--hover);color:var(--text)}
 .peak-table-scroll tr[aria-hidden=true] td{padding:0;border:0;height:inherit}
-.signal-preview .analysis-summary{grid-template-columns:minmax(0,1fr) minmax(0,max-content);padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--field);margin:0;font-size:var(--caption-size)}
+.signal-preview .analysis-summary{grid-template-columns:minmax(0,1fr) minmax(0,max-content);padding:12px;border:1px solid var(--line);border-radius:var(--field-radius);background:var(--field);margin:0;font-size:var(--caption-size)}
