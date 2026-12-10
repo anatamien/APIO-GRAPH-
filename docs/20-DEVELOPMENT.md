@@ -40,7 +40,7 @@ For a change to numerical processing, verify the scientific result and the sourc
 Build on Windows x64.
 
 ```sh
-pnpm tauri build --ci --bundles nsis -- --locked
+pnpm exec tauri build --ci --bundles nsis -- --locked
 ```
 
 The output is written to `src-tauri/target/release/bundle/nsis/`. The build downloads NSIS and the Microsoft runtime when required. End users receive Microsoft's offline WebView2 installer with the application and do not need Node.js, Rust or development tools.
