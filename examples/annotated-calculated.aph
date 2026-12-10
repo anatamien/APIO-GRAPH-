@@ -29,7 +29,7 @@
       "tickStep": 1,
       "tickOrigin": 0,
       "minorDivisions": 1,
-      "grid": true,
+      "grid": false,
       "numberFormat": "auto",
       "precision": 3,
       "strokeWidthPt": 1,
@@ -46,7 +46,7 @@
       "tickStep": 2,
       "tickOrigin": 0,
       "minorDivisions": 1,
-      "grid": true,
+      "grid": false,
       "numberFormat": "auto",
       "precision": 3,
       "strokeWidthPt": 1,
@@ -137,14 +137,14 @@
       "order": 0,
       "mode": "line-points",
       "style": {
-        "stroke": "#476E98",
+        "stroke": "#365C86",
         "strokeWidthPt": 1.6,
         "opacity": 1,
         "dash": "solid",
         "markerShape": "circle",
         "markerSizePt": 4,
         "markerFill": "#FFFFFF",
-        "markerStroke": "#476E98",
+        "markerStroke": "#365C86",
         "markerVisible": true
       }
     },
@@ -157,14 +157,14 @@
       "order": 1,
       "mode": "line",
       "style": {
-        "stroke": "#222222",
+        "stroke": "#A77C63",
         "strokeWidthPt": 1.6,
         "opacity": 1,
         "dash": "dash",
         "markerShape": "circle",
         "markerSizePt": 4,
         "markerFill": "#FFFFFF",
-        "markerStroke": "#476E98",
+        "markerStroke": "#A77C63",
         "markerVisible": false
       }
     }
@@ -202,7 +202,7 @@
         "markerSizePt": 4
       },
       "zIndex": 1,
-      "visible": true,
+      "visible": false,
       "locked": false
     },
     {
@@ -283,7 +283,7 @@
         "markerSizePt": 4
       },
       "zIndex": 3,
-      "visible": true,
+      "visible": false,
       "locked": false
     },
     {
@@ -316,7 +316,7 @@
         "markerSizePt": 4
       },
       "zIndex": 3,
-      "visible": true,
+      "visible": false,
       "locked": false
     },
     {
@@ -351,7 +351,7 @@
         "markerSizePt": 4
       },
       "zIndex": 3,
-      "visible": true,
+      "visible": false,
       "locked": false
     },
     {
@@ -361,8 +361,8 @@
       "anchors": [
         {
           "mode": "page",
-          "pageX": 0.4,
-          "pageY": 0.08
+          "pageX": 0.15,
+          "pageY": 0.15
         }
       ],
       "geometry": {},
@@ -453,7 +453,7 @@
         "markerSizePt": 4
       },
       "zIndex": 3,
-      "visible": true,
+      "visible": false,
       "locked": false
     },
     {
@@ -488,7 +488,7 @@
         "markerSizePt": 4
       },
       "zIndex": 3,
-      "visible": true,
+      "visible": false,
       "locked": false
     }
   ],
@@ -520,8 +520,8 @@
     "visible": true,
     "anchor": {
       "mode": "page",
-      "pageX": 0.8,
-      "pageY": 0.1
+      "pageX": 0.12,
+      "pageY": 0.25
     }
   },
   "viewport": {

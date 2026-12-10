@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports and focused pull requests are welcome. Follow the build and verification instructions in [README](README.md).
+Bug reports and focused pull requests are welcome. Follow the build and verification instructions in the [development guide](docs/20-DEVELOPMENT.md).
 
 For a bug report, include the application version, Windows version, display scaling, steps to reproduce, and expected/actual behaviour. Use synthetic or anonymised data. Do not upload private research data, credentials or local diagnostic archives.
 
