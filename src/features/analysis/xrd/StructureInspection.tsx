@@ -148,8 +148,8 @@ function InspectionReport({ report, t }: { report: Report; t: T }) {
         .filter(Boolean).join(' · ');
     const ionic = report.notes.includes('XRD_STRUCTURE_IONIC_SCATTERING_UNSUPPORTED');
     return <section className="xrd-structure-report">
-        <p className="analysis-note">{t('cifCheck.scope')}</p>
-        <div>
+        <p className="analysis-note cif-inspection-scope">{t('cifCheck.scopeBrief')}</p>
+        <div className="cif-cell-summary">
             <p>a, b, c (Å): {cell.lengths_a.join(' / ')}</p>
             <p>α, β, γ (°): {cell.angles_deg.join(' / ')}</p>
             {declared && <p>{t('cifCheck.declared')}: {declared}</p>}
@@ -180,9 +180,11 @@ function InspectionReport({ report, t }: { report: Report; t: T }) {
                 : <>Biso: {atom.b_iso_a2} Å²</>}</p>
             <p>{t('cifCheck.oxidation')}: {atom.oxidation}</p>
         </li>)}</ul>
-        <p className="analysis-note">{t(fixed ? 'cifCheck.fixedDefaults' : 'cifCheck.defaults')}</p>
+        <p className="analysis-note">{t(fixed ? 'cifCheck.fixedDefaults' : 'cifCheck.defaultsBrief')}</p>
         <details>
             <summary>{t('cifCheck.provenance')}</summary>
+            <p className="analysis-note">{t('cifCheck.scope')}</p>
+            <p className="analysis-note">{t(fixed ? 'cifCheck.fixedDefaults' : 'cifCheck.defaults')}</p>
             <p>{t('cifCheck.listed')} <code>{report.operation_tag}</code></p>
             <p>{t(fixed ? 'cifCheck.fixedLocal' : 'cifCheck.local')}</p>
             <p>{t('cifCheck.shaSource')}: <code>{report.source_sha256}</code></p>

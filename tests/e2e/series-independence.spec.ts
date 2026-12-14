@@ -38,3 +38,19 @@ test('real derived curves and point outlines retain independent custom colors in
  for(const s of saved.series.slice(1)){const path=page.locator(`[data-series="${s.id}"] path[stroke="${s.style.stroke}"]`).first();await expect(path).toHaveCSS('stroke',`rgb(${s.style.stroke.slice(1).match(/../g)!.map(h=>parseInt(h,16)).join(', ')})`)}
  expect(autoRange(saved).xMax).toBeGreaterThan(30);
 });
+
+test('dotted lines are explained and can return to a solid stroke without enabling markers',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'ru'})));
+ const p=fixture(), s=p.series[0];
+ s.mode='line';s.style.dash='dot';
+ await load(page,p);
+ const panel=page.locator('.graph-properties');
+ const path=page.locator(`[data-series="${s.id}"] path[stroke="#000000"]`).first();
+ await expect(path).toHaveAttribute('stroke-dasharray',/.+/);
+ await expect(panel.getByLabel('Тип линии',{exact:true})).toHaveValue('dot');
+ const solid=panel.getByRole('button',{name:'Сделать сплошной',exact:true});
+ await solid.click();
+ await expect(path).not.toHaveAttribute('stroke-dasharray',/.+/);
+ expect((await save(page)).series[0]).toMatchObject({mode:'line',style:{dash:'solid'}});
+ await expect(solid).toHaveCount(0);
+});

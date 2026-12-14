@@ -158,7 +158,10 @@ for(const method of ['pawley','le-bail'] as const)test(`real Rust large fixed ${
   const add=panel.getByRole('button',{name:'Add result',exact:true});
   await expect(add).toBeVisible({timeout:60000});
   await expect(panel.locator('.xrd-decomposition-report')).toContainText(/not evaluated/i);
-  if(leBail)await expect(panel.getByRole('columnheader',{name:'Overlap flagged',exact:true})).toBeVisible();
+  if(leBail){
+   await panel.locator('.xrd-decomposition-report').getByText(/^Reflection-group intensities /).click();
+   await expect(panel.getByRole('columnheader',{name:'Overlap flagged',exact:true})).toBeVisible();
+  }
   await add.click();
   const save=async()=>{
    await page.evaluate(()=>{Reflect.get(window,'xrdTest').saved=[]});

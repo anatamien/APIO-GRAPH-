@@ -65,7 +65,16 @@ for(const method of ['pawley','le-bail'] as const)test(`${method} preview, apply
  await p.getByLabel('Add CIF…',{exact:true}).setInputFiles({name:'Cubic.cif',mimeType:'text/plain',buffer:Buffer.from(syntheticCif)});await p.getByLabel('Wavelength λ₁, Å',{exact:true}).fill('1.5406');await p.getByLabel('Confirm 2θ / intensity assignment',{exact:true}).check();
  await p.getByLabel('Analysis method',{exact:true}).selectOption(method);await p.getByLabel('Gaussian FWHM G, °',{exact:true}).fill('.25');await p.getByLabel('Refine zero shift',{exact:true}).check();await p.getByRole('button',{name:analysisRunLabel,exact:true}).click();
  const report=p.locator('.xrd-decomposition-report');await expect(report).toBeVisible();await expect(report).toContainText(method==='pawley'?'Pawley':'Le Bail');await expect(report).toContainText('Converged');await expect(report).not.toContainText('Model fraction');await expect(report).not.toContainText('D, Å');
- await report.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath(`${method}-report.png`)});
+ const groups=report.locator('details').filter({has:page.getByText('Reflection-group intensities (1)',{exact:true})});
+ await expect(groups).not.toHaveAttribute('open','');
+ await expect(groups.getByRole('table')).toBeHidden();
+ await expect(report.getByText('Does not determine phase fractions or crystallite size.',{exact:true})).toBeVisible();
+ await groups.locator(':scope > summary').click();
+ await expect(groups.getByRole('table')).toBeVisible();
+ await expect(groups.getByRole('cell',{name:'17.72',exact:true})).toBeVisible();
+ await groups.locator(':scope > summary').click();
+ await expect(report.getByText('Does not determine phase fractions or crystallite size.',{exact:true})).toHaveCSS('font-size','14px');
+ await report.scrollIntoViewIfNeeded();await report.screenshot({path:info.outputPath(`${method}-report.png`)});
  await p.getByRole('button',{name:'Add result',exact:true}).click();await expect(p.locator('.xrd-decomposition-report')).toHaveCount(0);
  await page.locator('.app-header').getByRole('button',{name:'Graph properties',exact:true}).click();await page.getByRole('button',{name:'Data and results',exact:true}).click();
  await page.getByRole('treeitem',{name:/Full-profile diffraction/}).first().click();await page.locator('.result-details').getByRole('button',{name:'Edit processing parameters',exact:true}).click();

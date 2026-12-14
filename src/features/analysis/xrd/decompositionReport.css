@@ -1,0 +1,14 @@
+.xrd-decomposition-report{min-width:0}
+.xrd-decomposition-report .decomposition-key-metrics{
+  margin:8px 0;padding:8px 10px;background:var(--field);border-radius:var(--field-radius);
+  font-size:14px;line-height:1.35;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+}
+.xrd-decomposition-report .decomposition-key-metrics dd{font-weight:600;white-space:normal;overflow-wrap:anywhere}
+:is(.analysis-panel,.data-results-panel) .xrd-decomposition-report .analysis-note,
+.analysis-panel .xrd-structure-report .analysis-note{font-size:14px;line-height:1.45;color:var(--text);margin:8px 0}
+.xrd-decomposition-report .control-section>summary{overflow-wrap:anywhere}
+.xrd-decomposition-report .decomposition-table-help{font-size:14px;margin:6px 0 8px}
+.xrd-decomposition-report .decomposition-table-help>summary{cursor:pointer}
+.xrd-decomposition-report .decomposition-intensity-table{overflow:auto;max-height:18rem;max-width:100%}
+.xrd-decomposition-report .decomposition-intensity-table td:not(:first-child){white-space:nowrap}
+.xrd-decomposition-report .decomposition-intensity-table th{position:sticky;top:0;background:var(--surface)}

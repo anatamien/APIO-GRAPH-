@@ -9,6 +9,8 @@ import {effectiveMarkers,setSeriesMode,setSeriesPoints} from '../../domain/serie
 import {ColorPicker} from './ColorPicker';
 import {addTranslations} from '../../app/i18n';
 import {removeDataNode} from '../../domain/dependencies';
+import './seriesLineStyle.css';
+addTranslations({seriesLineStyle:['Тип линии','Line style'],seriesSolidAction:['Сделать сплошной','Make solid'],seriesPatternHint:['Это узор линии, а не маркеры точек.','This is a line pattern, not point markers.']});
 addTranslations({graphProperties:['Свойства графика','Graph properties'],currentSeries:['Текущая серия','Current series'],displayGroup:['Отображение','Display'],lineGroup:['Линия','Line'],markerGroup:['Маркеры','Markers'],advancedGroup:['Дополнительные свойства','Advanced properties'],modeLine:['Линия','Line'],modePoints:['Точки','Points'],modeBoth:['Оба','Both'],showPoints:['Показывать точки','Show points']});
 addTranslations({uiSourceDetails:['Сведения об источнике','Source details']});
 addTranslations({chooseSeries:['Выберите серию','Choose a series'],seriesUnavailable:['Результат недоступен:','Result unavailable:'],seriesOutdated:['нужен перерасчёт','recalculation required'],seriesInvalid:['ошибка расчёта','calculation error'],seriesColorHint:['Цвет линии и контура маркеров. Заливка настраивается ниже.','Line and marker outline color. Set the fill below.']});
@@ -37,7 +39,8 @@ export function SeriesPanel({project:p,t,onSelect,onClose,onChange,selectedId,on
     <ColorPicker label={t('color')} value={s.style.stroke} onChange={stroke=>update({style:{...s.style,stroke,markerStroke:stroke}})} t={t}/>
     {markers&&<small className="muted">{t('seriesColorHint')}</small>}
     <div className="row"><NumberField label={t('strokeWidth')} value={s.style.strokeWidthPt} min={0.5} max={12} onChange={strokeWidthPt=>update({style:{...s.style,strokeWidthPt}})}/>
-    <Select label={t('dash')} value={s.style.dash} items={['solid','dash','dot','dash-dot'].map(a=>[a,t(a==='dash'?'dashLine':a)])} onChange={dash=>update({style:{...s.style,dash:dash as Dash}})}/></div>
+    <Select label={t('seriesLineStyle')} value={s.style.dash} items={['solid','dash','dot','dash-dot'].map(a=>[a,t(a==='dash'?'dashLine':a)])} onChange={dash=>update({style:{...s.style,dash:dash as Dash}})}/></div>
+    {!s.plot&&(s.mode!=='points'||!markers)&&s.style.dash!=='solid'&&<div className="series-line-pattern"><p>{t('seriesPatternHint')}</p><button type="button" onClick={()=>update({style:{...s.style,dash:'solid'}})}>{t('seriesSolidAction')}</button></div>}
     <NumberField label={t('opacity')+', %'} value={s.style.opacity*100} min={0} max={100} onChange={opacity=>update({style:{...s.style,opacity:opacity/100}})}/>
    </section>
    {p.datasets.find(d=>d.id===s.datasetId)&&<UncertaintyEditor project={p} dataset={p.datasets.find(d=>d.id===s.datasetId)!} series={s} onChange={onChange} t={t}/>}

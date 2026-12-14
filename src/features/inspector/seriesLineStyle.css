@@ -1,0 +1,3 @@
+.series-line-pattern{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.series-line-pattern p{font-size:13px;line-height:1.4;margin:0;flex:1 1 11rem}
+.series-line-pattern button{height:auto;min-height:28px;white-space:normal}

@@ -77,6 +77,7 @@ addTranslations({
         'Для проверки выберите исходную ячейку CIF, а не ячейку из Rigaku.',
         'Select the original CIF cell for inspection, not the cell from Rigaku.',
     ],
+    'cifCheck.scopeBrief': ['Просмотр CIF. Уточнение не запускается.', 'CIF preview. No refinement is run.'],
     'cifCheck.scope': [
         'Только чтение. В модели P2 фиксированы ячейка, одна длина волны, ширины пиков и фон. Проверка не запускает уточнение и не подтверждает, что оно возможно.',
         'Read-only. The P2 model fixes the cell, one wavelength, peak widths and background. Inspection neither runs nor validates a refinement.',
@@ -106,6 +107,7 @@ addTranslations({
         'Использован список операций из CIF. Название группы не определяет установку и начало координат.',
         'The listed CIF operations were used. A declared group name does not establish the setting or origin.',
     ],
+    'cifCheck.defaultsBrief': ['Пропущенные Biso и степень окисления могли быть подставлены.', 'Missing Biso and oxidation state may use defaults.'],
     'cifCheck.defaults': [
         'Показаны данные после чтения CIF. Пропущенные значения, в том числе Biso и степень окисления, могут быть заменены значениями по умолчанию.',
         'Values are shown as parsed. Missing values, including Biso and oxidation state, may use defaults.',

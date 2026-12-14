@@ -26,3 +26,6 @@
 :is(.xrd-structure-report, .xrd-vesta-review) summary { cursor: pointer; }
 .xrd-vesta-review ul { max-height: 12rem; overflow: auto; }
 .xrd-vesta-review li code { white-space: pre-wrap; }
+
+.xrd-structure-report .cif-cell-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:8px 10px;background:var(--field);border-radius:var(--field-radius)}
+.xrd-structure-report .cif-inspection-scope{font-weight:500}

@@ -1,5 +1,10 @@
 import {addTranslations} from '../../../app/i18n';
 addTranslations({
+ 'decomposition.groups':['Группы отражений','Reflection groups'],
+ 'decomposition.fitDetails':['Параметры и ограничения','Fit details and limits'],
+ 'decomposition.briefScope':['Не определяет доли фаз и размер кристаллитов.','Does not determine phase fractions or crystallite size.'],
+ 'decomposition.tableHelp':['Как читать таблицу','How to read this table'],
+ 'decomposition.atomicSiteNote':['Атомные позиции используются для проверки CIF, но не для расчета интенсивностей.','Atomic sites are used to validate the CIF, not to calculate intensities.'],
  'decomposition.method':['Метод анализа','Analysis method'],
  'decomposition.structural':['Структурная подгонка','Structural fit'],
  'decomposition.largeFixed':['Pawley для больших профилей (фиксированная геометрия)','Large Pawley (fixed geometry)'],
