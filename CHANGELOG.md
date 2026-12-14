@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.1 - 2026-12-14
+
+### English
+
+- Pawley and Le Bail reports show Rwp, fit status and reflection-group count first. Fit details, phases, tables and technical explanations are available on demand.
+- CIF inspection uses a shorter introduction and more readable notes. The original CIF is not modified.
+- Graph properties now distinguish line mode from line style. Use **Make solid** to reset a patterned stroke without changing marker settings.
+
+Numerical methods and the APH format are unchanged.
+
+### Русский
+
+- В отчетах Pawley и Le Bail сначала видны Rwp, статус подгонки и число групп отражений. Параметры, фазы, таблицы и пояснения можно раскрыть.
+- В просмотре CIF короче вводный текст и крупнее пояснения. Исходный CIF не меняется.
+- В свойствах графика «Тип линии» отделен от режима отображения. Кнопка «Сделать сплошной» убирает штрих или точки на линии, не меняя настройки маркеров.
+
+Методы расчета и формат APH не менялись.
+
 ## 1.5.0 - 2026-12-14
 
 ### English
