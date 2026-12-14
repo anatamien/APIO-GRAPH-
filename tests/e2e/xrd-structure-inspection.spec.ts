@@ -49,8 +49,13 @@ async function prepare(page: Page, language = 'en', native = true, initialCif = 
         await page.evaluate(() => {
             const state = Reflect.get(window, 'xrdTest'), bridge = Reflect.get(window, '__TAURI_INTERNALS__');
             const invoke = bridge.invoke;
-            bridge.invoke = async (command: string, args: { request: { action: string; request: { cif: string } } }, options?: unknown) => {
+            const actions = new Map<string, string>();
+            const releases = new Map<string, number>();
+            state.releases = releases;
+            bridge.invoke = async (command: string, args: { requestId: string; request: { action: string; request: { cif: string } } }, options?: unknown) => {
                 const response = await invoke(command, args, options);
+                if (command === 'xrd_start') actions.set(args.requestId, args.request.action);
+                if (command === 'xrd_cancel') releases.set(args.requestId, (releases.get(args.requestId) ?? 0) + 1);
                 if (command === 'xrd_start' && args.request.action === 'inspect-structure-v1') {
                     const text = args.request.request.cif;
                     const sha = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -84,7 +89,14 @@ async function prepare(page: Page, language = 'en', native = true, initialCif = 
                 if (command === 'xrd_start' && args.request.action === 'inspect-structure-fixed-adp-v1') state.result = state.adp;
                 if (command === 'xrd_result' && state.delay) {
                     state.delay = false;
-                    await new Promise<void>(resolve => { state.release = resolve; });
+                    let delivered!: () => void;
+                    const returned = new Promise<void>(resolve => { delivered = resolve; });
+                    await new Promise<void>(resolve => {
+                        state.lateReply = {
+                            id: args.requestId, action: actions.get(args.requestId), deliver: resolve, returned,
+                        };
+                    });
+                    delivered();
                 }
                 return response;
             };
@@ -95,6 +107,22 @@ async function prepare(page: Page, language = 'en', native = true, initialCif = 
     const panel = page.locator('.xrd-panel');
     await panel.getByLabel(ru ? 'Добавить CIF…' : 'Add CIF…', { exact: true }).setInputFiles(file(initialCif));
     return panel;
+}
+
+async function finishCancelledReply(page: Page, expectedAction: string) {
+    const evidence = await page.evaluate(async () => {
+        const { lateReply, releases } = Reflect.get(window, 'xrdTest');
+        const before = releases.get(lateReply.id) ?? 0;
+        lateReply.deliver();
+        await lateReply.returned;
+        // The real client observes AbortSignal/finally in the promise microtasks.
+        // Yield one task after the mock returns the stale native reply.
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        return { action: lateReply.action, before, after: releases.get(lateReply.id) ?? 0 };
+    });
+    // The particular obsolete job must already have been cancelled. Its late
+    // result must not need a second release or replace any newer UI below.
+    expect(evidence).toEqual({ action: expectedAction, before: 1, after: 1 });
 }
 
 async function saved(page: Page) {
@@ -182,16 +210,14 @@ test('cancel releases native actions and a late reply cannot replace a newly add
     await expect.poll(() => page.evaluate(() => Reflect.get(window, 'xrdTest').cancelled)).toBeGreaterThan(0);
     await page.evaluate(() => Object.assign(Reflect.get(window, 'xrdTest'), { gate: false, delay: true }));
     await read.click();
-    await expect.poll(() => page.evaluate(() => !!Reflect.get(window, 'xrdTest').release)).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!Reflect.get(window, 'xrdTest').lateReply)).toBe(true);
     await panel.getByRole('button', { name: 'Remove phase: Mixed', exact: true }).click();
     const replacement = cif.replace('C1 C', 'C2 C');
     await panel.getByLabel('Add CIF…', { exact: true }).setInputFiles(file(replacement));
     await read.click();
     const report = panel.locator('.xrd-structure-report');
     await expect(report).toContainText('C2');
-    const cancelled = await page.evaluate(() => Reflect.get(window, 'xrdTest').cancelled);
-    await page.evaluate(() => { Reflect.get(window, 'xrdTest').release(); });
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'xrdTest').cancelled)).toBeGreaterThan(cancelled);
+    await finishCancelledReply(page, 'inspect-structure-v1');
     await expect(report).toContainText(digest(replacement));
     await expect(report).not.toContainText(digest(cif));
     await expect(panel.locator('.xrd-structure-inspection').getByRole('alert')).toHaveCount(0);
@@ -316,13 +342,11 @@ test('VESTA preview rejects unrelated failures, late cancellation and operation 
     await expect(preview).toBeVisible();
     await page.evaluate(() => { Reflect.get(window, 'xrdTest').delay = true; });
     await preview.click();
-    await expect.poll(() => page.evaluate(() => !!Reflect.get(window, 'xrdTest').release)).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!Reflect.get(window, 'xrdTest').lateReply)).toBe(true);
     await card.getByRole('button', { name: 'Cancel inspection' }).click();
     await original.click();
     await expect(preview).toBeVisible();
-    const cancelled = await page.evaluate(() => Reflect.get(window, 'xrdTest').cancelled);
-    await page.evaluate(() => { Reflect.get(window, 'xrdTest').release(); });
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'xrdTest').cancelled)).toBeGreaterThan(cancelled);
+    await finishCancelledReply(page, 'preview-vesta-operations-v1');
     await expect(preview).toBeVisible();
     await preview.click();
     const check = card.getByRole('button', { name: 'Inspect copy', exact: true });
@@ -422,14 +446,12 @@ test('fixed thermal inspection requires explicit consent and distinguishes a ten
     await expect(fixed).toBeVisible();
     await page.evaluate(() => Object.assign(Reflect.get(window, 'xrdTest'), { delay: true, error: '' }));
     await fixed.click();
-    await expect.poll(() => page.evaluate(() => !!Reflect.get(window, 'xrdTest').release)).toBe(true);
+    await expect.poll(() => page.evaluate(() => !!Reflect.get(window, 'xrdTest').lateReply)).toBe(true);
     await panel.getByRole('button', { name: 'Remove phase: Mixed' }).click();
     await panel.getByLabel('Add CIF…', { exact: true }).setInputFiles(file());
     await read.click();
     await expect(result).toContainText(digest(cif));
-    const cancelled = await page.evaluate(() => Reflect.get(window, 'xrdTest').cancelled);
-    await page.evaluate(() => { Reflect.get(window, 'xrdTest').release(); });
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'xrdTest').cancelled)).toBeGreaterThan(cancelled);
+    await finishCancelledReply(page, 'inspect-structure-fixed-adp-v1');
     await expect(result).not.toContainText('Fixed thermal tensors');
     await expect(result).toContainText('Biso: 1.2 Å²');
 });

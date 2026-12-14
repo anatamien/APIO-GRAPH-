@@ -17,9 +17,27 @@ async function saved(page: Page) {
     }
     return JSON.parse(new TextDecoder().decode(bytes)) as ProjectDocument;
 }
-async function setup(page: Page, real = false, ru = false, realFit = false) {
-    await page.goto('/');
-    await page.locator('input[type=file]').setInputFiles({ name: 'Existing.aph', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(xrdFixture().project)) });
+async function setup(page: Page, real = false, ru = false, realFit = false, theme = 'light') {
+    // Register the settings once; multiple init scripts have no guaranteed order.
+    await page.addInitScript(settings => localStorage.setItem('apio.settings', JSON.stringify(settings)),
+        { language: ru ? 'ru' : 'en', theme, density: 'compact' });
+    const bootErrors: string[] = [];
+    const onError = (error: Error) => bootErrors.push(error.message);
+    page.on('pageerror', onError);
+    try {
+        const response = await page.goto('/');
+        if (!response?.ok()) throw new Error('App navigation did not return a successful HTTP response');
+        const projectPicker = page.locator('input[type=file][accept*=".aph"]');
+        await projectPicker.waitFor({ state: 'attached', timeout: 20_000 });
+        await expect(page.locator('html')).toHaveAttribute('lang', ru ? 'ru' : 'en');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await projectPicker.setInputFiles({ name: 'Existing.aph', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(xrdFixture().project)) });
+    } catch (error) {
+        throw new Error('RMRSln harness could not open the project picker. Page errors: '
+            + (bootErrors.join('; ') || 'none reported'), { cause: error });
+    } finally {
+        page.off('pageerror', onError);
+    }
     await installXrdBridge(page);
     if (real) {
         const exe = process.env.APIO_XRD_WORKER_EXE!;
@@ -79,7 +97,6 @@ async function setup(page: Page, real = false, ru = false, realFit = false) {
     await page.getByLabel(ru ? 'Операция' : 'Operation', { exact: true }).selectOption('xrd-fit');
     return page.locator('.xrd-panel');
 }
-test.beforeEach(async ({ page }) => page.addInitScript(() => localStorage.setItem('apio.settings', JSON.stringify({ language: 'en', theme: 'light' }))));
 test('real RMRSln branch import, provenance, Undo/Redo, APH reopening and damaged-file isolation', async ({ page }) => {
     test.skip(!process.env.APIO_XRD_WORKER_EXE, 'Requires built Rust worker');
     const p = await setup(page, true), bytes = syntheticRmrsln();
@@ -126,9 +143,8 @@ test('cancelled branch inspection and changed branch selection never offer a sta
 for (const language of ['ru', 'en'])
     for (const theme of ['light', 'dark'])
         test(`${language} ${theme} branch report fits a narrow panel`, async ({ page }, info) => {
-            await page.addInitScript(options => localStorage.setItem('apio.settings', JSON.stringify(options)), { language, theme, density: 'compact' });
             await page.setViewportSize({ width: 1024, height: 768 });
-            const ru = language === 'ru', p = await setup(page, false, ru);
+            const ru = language === 'ru', p = await setup(page, false, ru, false, theme);
             await p.getByLabel(ru ? 'Открыть проект RMRSln…' : 'Open RMRSln project…', { exact: true }).setInputFiles({ name: 'Synthetic.rmrsln', mimeType: 'application/zip', buffer: Buffer.from(syntheticRmrsln()) });
             await p.getByRole('button', { name: ru ? 'Просмотреть ветвь' : 'Inspect branch', exact: true }).click();
             await expect(p.locator('.rmrsln-report')).toBeVisible();
