@@ -12,6 +12,7 @@ pub mod exclusions;
 pub mod fcj;
 pub mod fit;
 pub mod isolated_profile;
+mod joint_structure_wire;
 pub mod least_squares;
 pub mod lp_variation;
 pub mod parameters;
@@ -165,6 +166,9 @@ pub enum WorkerRequest {
     },
     FitStructureFixedAdpV1 {
         request: structure_fit_wire::Request,
+    },
+    FitJointStructureV1 {
+        request: joint_structure_wire::Request,
     },
     FitStructureV1 {
         request: structure_fit_wire::Request,
@@ -750,6 +754,12 @@ pub fn serve() -> Result<()> {
                     let _ = std::io::stdout().flush();
                 })?,
             )?,
+            WorkerRequest::FitJointStructureV1 { request } => {
+                serde_json::to_vec(&joint_structure_wire::calculate(request, |stage| {
+                    println!("P{stage}");
+                    let _ = std::io::stdout().flush();
+                })?)?
+            }
             WorkerRequest::FitStructureV1 { request } => {
                 serde_json::to_vec(&structure_fit_wire::calculate(request, |stage| {
                     println!("P{stage}");

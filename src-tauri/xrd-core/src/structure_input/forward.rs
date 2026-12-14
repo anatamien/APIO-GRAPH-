@@ -133,7 +133,10 @@ impl ExplicitStructure {
         })
     }
 
-    fn prepare_profile(&self, request: &FixedProfileRequest<'_>) -> Result<PreparedCandidate<'_>> {
+    pub(super) fn prepare_profile(
+        &self,
+        request: &FixedProfileRequest<'_>,
+    ) -> Result<PreparedCandidate<'_>> {
         preflight(
             request.two_theta_deg,
             request.geometry.raw(),
@@ -148,7 +151,7 @@ impl ExplicitStructure {
     }
 }
 
-fn project_candidate(
+pub(super) fn project_candidate(
     request: &FixedProfileRequest<'_>,
     candidate: &PreparedCandidate<'_>,
 ) -> Result<Vec<f64>> {

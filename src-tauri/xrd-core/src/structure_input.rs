@@ -169,9 +169,14 @@ mod export_cif;
 pub use candidate::{CandidateFactor, OccupantEdit, SiteEdit};
 
 mod forward;
+mod joint_fit;
 pub(crate) use forward::structural_grid_sha256;
 pub use forward::{
     BoundStructuralPhase, FixedProfileGeometry, FixedProfileRequest, SignedReflection,
+};
+pub use joint_fit::{
+    JointCoordinate, JointPhase, JointStructureEstimate, JointStructureReport,
+    JointStructureRequest, fit_joint_structure_v1,
 };
 
 mod collision;

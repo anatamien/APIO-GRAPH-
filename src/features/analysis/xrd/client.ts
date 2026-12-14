@@ -23,10 +23,11 @@ import {
  assertStructureCatalogSummary,wireStructureCatalogRequest,type StructureCatalogSummary,
  assertFixedAdpStructureCatalogSummary,wireFixedAdpStructureCatalogRequest,type FixedAdpStructureCatalogSummary,
 } from './structureCatalogTransport';
+import {assertJointStructureReport,wireJointStructureRequest,type JointStructureReport} from './jointStructureTransport';
 import {readVestaPreviewReport,wireVestaPreviewRequest,type VestaPreviewReport} from './vestaPreviewTransport';
 export const nativeXrdAvailable=()=>isTauri();
 type WorkerResult=XrdResult|ImportedXrdScan[]|XrdParameterSpec[]|CalibrationResult|RmrslnProject|ArchiveReplay|BroadeningResult
- |StructureInspectReport|StructureFitReport|FixedAdpStructureInspectReport|FixedAdpStructureFitReport|CatalogBoundStructureFitReport|StructureCatalogSummary|FixedAdpStructureCatalogSummary|VestaPreviewReport;
+ |StructureInspectReport|StructureFitReport|FixedAdpStructureInspectReport|FixedAdpStructureFitReport|CatalogBoundStructureFitReport|StructureCatalogSummary|FixedAdpStructureCatalogSummary|VestaPreviewReport|JointStructureReport;
 type Active={id:string;controller:AbortController;worker?:Worker;started?:boolean;release?:Promise<void>};
 // The native broker owns one process. Wait for requested releases even when
 // parameter inspection and fitting use different client instances.
@@ -47,6 +48,7 @@ function wireRequest(request:XrdRequest){
  if(request.action==='summarize-structure-catalog-v1')return wireStructureCatalogRequest(request.request);
  if(request.action==='inspect-structure-v1')return wireStructureInspectRequest(request.request);
  if(request.action==='fit-structure-v1')return wireStructureFitRequest(request.request);
+ if(request.action==='fit-joint-structure-v1')return wireJointStructureRequest(request.request);
  if(request.action==='inspect-structure-fixed-adp-v1')return wireFixedAdpStructureInspectRequest(request.request);
  if(request.action==='fit-structure-fixed-adp-catalog-v1')return wireCatalogBoundStructureFitRequest(request.request);
  if(request.action==='fit-structure-fixed-adp-v1')return wireFixedAdpStructureFitRequest(request.request);
@@ -89,6 +91,7 @@ export class XrdClient {
  async run(request:Extract<XrdRequest,{action:'summarize-structure-catalog-v1'}>,progress?:(stage:string)=>void):Promise<StructureCatalogSummary>;
  async run(request:Extract<XrdRequest,{action:'summarize-structure-catalog-fixed-adp-v1'}>,progress?:(stage:string)=>void):Promise<FixedAdpStructureCatalogSummary>;
  async run(request:Extract<XrdRequest,{action:'fit-structure-fixed-adp-catalog-v1'}>,progress?:(stage:string)=>void):Promise<CatalogBoundStructureFitReport>;
+ async run(request:Extract<XrdRequest,{action:'fit-joint-structure-v1'}>,progress?:(stage:string)=>void):Promise<JointStructureReport>;
  async run(input:XrdRequest,progress?:(stage:string)=>void):Promise<WorkerResult>{
   this.cancel();if(!nativeXrdAvailable())throw new Error('XRD_NATIVE_REQUIRED');
   // Untyped callers must not route a native-only export through xrd_result.
@@ -96,7 +99,7 @@ export class XrdClient {
   if(action===CIF_COPY_ACTION)throw new Error('XRD_CIF_SAVE_REQUIRED');
   const request=input.action==='preview-vesta-operations-v1'||input.action==='inspect-structure-v1'||input.action==='fit-structure-v1'
    ||input.action==='inspect-structure-fixed-adp-v1'||input.action==='fit-structure-fixed-adp-v1'||input.action==='fit-structure-fixed-adp-catalog-v1'
-   ||input.action==='summarize-structure-catalog-v1'||input.action==='summarize-structure-catalog-fixed-adp-v1'?structuredClone(input):input;
+   ||input.action==='fit-joint-structure-v1'||input.action==='summarize-structure-catalog-v1'||input.action==='summarize-structure-catalog-fixed-adp-v1'?structuredClone(input):input;
   return this.withWorker(request,progress,(active,check)=>this.readResult(request,active,check));
  }
  /** Recompute the reviewed scalar fit, then request native Save As while the
@@ -122,6 +125,12 @@ export class XrdClient {
    if(reviewed){
     const sha=await resourceHash(new TextEncoder().encode(reviewed.cif));check();
     if(sha!==reviewed.source_sha256)throw new Error('XRD_STRUCTURE_STALE');
+   }
+   if(request.action==='fit-joint-structure-v1'){
+    for(const phase of request.request.phases){
+     const sha=await resourceHash(new TextEncoder().encode(phase.cif));check();
+     if(sha!==phase.source_sha256)throw new Error('XRD_STRUCTURE_STALE');
+    }
    }
    // A different client can start releasing while hashing or waiting.
    let barrier:Promise<void>;
@@ -174,6 +183,7 @@ export class XrdClient {
    if(request.action==='summarize-structure-catalog-fixed-adp-v1')assertFixedAdpStructureCatalogSummary(result,request.request);
    if(request.action==='summarize-structure-catalog-v1')assertStructureCatalogSummary(result,request.request);
    if(request.action==='fit-structure-v1')assertStructureFitReport(result,request.request);
+   if(request.action==='fit-joint-structure-v1')assertJointStructureReport(result,request.request);
    if(request.action==='fit-structure-fixed-adp-catalog-v1')assertCatalogBoundStructureFitReport(result,request.request);
    if(request.action==='fit-structure-fixed-adp-v1')assertFixedAdpStructureFitReport(result,request.request);
    return result;

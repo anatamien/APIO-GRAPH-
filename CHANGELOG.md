@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Import Rigaku RMRSln archives without rewriting the measured grid. Compare archived and replayed peak curves without re-fitting or claiming equivalence to Rigaku.
+- Run fixed-geometry Pawley and Le Bail on larger scans. Report curve stability separately from reflection-area convergence and flag exactly overlapping profiles.
+- Add an approximate Scherrer estimate without instrument correction, alongside the calibrated size/strain workflow.
+- Preview a reviewed experimental two-phase structural fit in the compact XRD panel: one scale per cell and one atomic coordinate, with a held-point check. The preview does not edit the project or source CIF, export a refined structure, or report phase fractions.
+
+
 ## 1.4.1 — 2026-12-03
 
 - Apply the shared compact interface to all scientific operations, graph/axis/object editors, source tables, data/results, Origin, import/export, settings, menus and dialogs. Panels resize with pointer or keyboard; primary actions stay visible while the body scrolls.

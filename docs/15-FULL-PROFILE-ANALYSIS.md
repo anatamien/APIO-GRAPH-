@@ -60,3 +60,30 @@ WPD использует фиксированный фон выбранной с
 
 - [Rietveld refinement guidelines, IUCr](https://journals.iucr.org/j/issues/1999/01/00/gl0561/).
 - [Hill & Howard, 1987](https://doi.org/10.1107/S0021889887086199).
+
+## Two-phase structural refinement pilot
+
+This read-only desktop preview is a separate, experimental control, not the
+ordinary **Refine profile** operation. It fits two nonnegative phase scales,
+one uniform cell-edge multiplier per phase and one symmetry-allowed atomic
+coordinate. Cell angles, edge ratios, wavelength, Voigt widths, reflection
+support, background and observation weights are held fixed. No phase fractions
+or uncertainty estimates are reported.
+
+Load the original two CIF files in order, select the exact observation series,
+confirm the 2θ assignment and use a single radiation line. Open a reviewed
+JSON request in **Two-phase structural refinement (experimental)**. The request
+contains `version: 1`, two ordered `phases` (CIF text and verified source
+and symmetry-operation hashes, dilation bounds, signed HKL and LP entries),
+`geometry`, `coordinate`, and the equally sized arrays `x_deg`, `intensity`,
+`sigma`, `fixed_background` and `held_out`. The latter marks independent
+check points, not input to the optimizer. The selected data, wavelength and
+CIF text must match the request. APIO does not invent an LP list, a fixed
+background or a measurement uncertainty. The synthetic fixture in
+`tests/e2e/xrd-joint-structure-pilot.spec.ts` demonstrates the recipe fields.
+
+A supported result is local to the specified model and bounds. If the fit is
+ambiguous, weakly separated, at a bound, or fails to stop reliably, the pilot
+does not display fitted values. The observed and predicted curves are only a
+preview. The project and source CIF files are not changed or exported by this
+operation.
