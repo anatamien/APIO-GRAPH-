@@ -61,7 +61,7 @@ fn number(s: &str) -> Option<f64> {
 
 fn decode(b: &[u8]) -> Result<String> {
     if b.starts_with(&[0xff, 0xfe]) || b.starts_with(&[0xfe, 0xff]) {
-        ensure!(b.len() % 2 == 0, "truncated UTF-16");
+        ensure!(b.len().is_multiple_of(2), "truncated UTF-16");
         let little_endian = b[0] == 0xff;
         let chars: Vec<_> = b[2..]
             .chunks_exact(2)
@@ -278,11 +278,10 @@ fn read_rasx<R: Read + Seek>(reader: R, opts: ReadOptions) -> Result<Vec<Scan>> 
                         | "FocusSize"
                         | "PixelSize"
                         | "DataCount"
-                ) {
-                    if let Some(text) = node.text() {
-                        meta.entry(tag.to_owned())
-                            .or_insert_with(|| text.trim().to_owned());
-                    }
+                ) && let Some(text) = node.text()
+                {
+                    meta.entry(tag.to_owned())
+                        .or_insert_with(|| text.trim().to_owned());
                 }
             }
             if let Some(hw) = doc
@@ -308,14 +307,13 @@ fn read_rasx<R: Read + Seek>(reader: R, opts: ReadOptions) -> Result<Vec<Scan>> 
                                 format!("{value} {unit}").trim().to_owned(),
                             );
                         }
-                    } else if node.has_tag_name("Optics") {
-                        if let Some(attribute) = node
+                    } else if node.has_tag_name("Optics")
+                        && let Some(attribute) = node
                             .children()
                             .find(|n| n.has_tag_name("Attribute"))
                             .and_then(|n| n.text())
-                        {
-                            meta.insert("Hardware/Optics".into(), attribute.into());
-                        }
+                    {
+                        meta.insert("Hardware/Optics".into(), attribute.into());
                     }
                 }
             }
@@ -382,7 +380,7 @@ fn read_text(text: &str, opts: ReadOptions) -> Result<Vec<Scan>> {
         }
     }
     let rad = radiation(opts, &meta, false)?;
-    let (x, y, weights) = checked_profile(&text, false)?;
+    let (x, y, weights) = checked_profile(text, false)?;
     Ok(vec![Scan {
         fixed_background: None,
         background_anchors: None,

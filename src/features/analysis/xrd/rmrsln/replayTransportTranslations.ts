@@ -1,0 +1,26 @@
+import { addTranslations } from '../../../../app/i18n';
+
+addTranslations({
+    'rmrs.replayCompare': ['Сравнить архивную кривую', 'Compare archived curve'],
+    'rmrs.replayRunning': ['Восстанавливаю профиль из архивных параметров', 'Replaying the stored profile'],
+    RMRS_REPLAY_FRAME: ['Пакет сравнения не удалось прочитать.', 'The archive replay request could not be read.'],
+    RMRS_REPLAY_VERSION: ['Эта версия сравнения архивов не поддерживается.', 'This version of archive replay is not supported.'],
+    RMRS_REPLAY_SHA256: ['Неверная контрольная сумма архива.', 'Invalid archive checksum.'],
+    RMRS_REPLAY_INVALID: ['Не удалось проверить архивную ветвь.', 'The archive branch could not be verified.'],
+    RMRS_REPLAY_REQUEST: ['Неверный запрос сравнения с архивом.', 'Invalid archive replay request.'],
+    RMRS_REPLAY_RESULT: ['Результат не соответствует выбранной ветви или профилю.', 'The result does not match the selected branch or profile.'],
+    RMRS_REPLAY_UNSUPPORTED: ['Для этой ветви состав архивных параметров не поддерживается.', 'The archived settings in this branch are not supported.'],
+    RMRS_REPLAY_STALE: ['Файл изменился после проверки. Откройте его заново.', 'The file changed after inspection. Open it again.'],
+    RMRS_REPLAY_BRANCH: ['Не найдена выбранная ветвь архива.', 'Selected archive branch not found.'],
+    RMRS_REPLAY_PHASE: ['Не удалось однозначно восстановить параметры фаз и отражений.', 'Phase and reflection parameters could not be recovered unambiguously.'],
+    RMRS_REPLAY_GRID: ['Сетка профиля или сумма фаз не совпадает с архивом.', 'Profile grid or phase sum does not match the archive.'],
+    RMRS_REPLAY_LIMIT: ['Сравнение превышает ограничение по числу точек и отражений.', 'Replay exceeds point and reflection limits.'],
+    XRD_ARCHIVE_REPLAY_GRID: ['Недопустимая сетка или погрешность точек.', 'Invalid grid or point uncertainty.'],
+    XRD_ARCHIVE_REPLAY_LIMIT: ['Сравнение превышает ограничение по числу точек и отражений.', 'Replay exceeds point and reflection limits.'],
+    XRD_ARCHIVE_REPLAY_GEOMETRY: ['Архив содержит неподдерживаемые параметры спектра или сдвига.', 'Archived spectrum or shift parameters are not supported.'],
+    XRD_ARCHIVE_REPLAY_ROW: ['Архивная строка отражения содержит недопустимое значение.', 'An archived reflection has an invalid value.'],
+    XRD_ARCHIVE_REPLAY_CENTER: ['Нельзя вычислить положение линии из архивных параметров.', 'A line center cannot be calculated from the archived parameters.'],
+    XRD_ARCHIVE_REPLAY_SHAPE: ['Нельзя вычислить форму архивного пика.', 'An archived peak shape cannot be evaluated.'],
+    XRD_ARCHIVE_REPLAY_NUMERIC: ['Архивная модель выходит за численные пределы.', 'The archived model exceeds numerical limits.'],
+    XRD_ARCHIVE_REPLAY_TARGET: ['В архиве нет ненулевого опорного профиля пиков.', 'The archive has no nonzero reference peak profile.'],
+});

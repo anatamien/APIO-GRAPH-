@@ -1,5 +1,6 @@
 mod commands;
 mod origin;
+mod scherrer;
 mod storage;
 mod stored_zip;
 mod workspace;
@@ -67,9 +68,13 @@ pub fn run() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
+            scherrer::xrd_scherrer_v1,
             xrd::xrd_start,
+            xrd::xrd_start_archive,
+            xrd::archive_preview::xrd_start_archive_preview_v1,
             xrd::xrd_poll,
             xrd::xrd_result,
+            xrd::xrd_save_cif_copy,
             xrd::xrd_cancel,
             commands::open_file,
             commands::initial_file,

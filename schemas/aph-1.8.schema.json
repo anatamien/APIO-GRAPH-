@@ -1,0 +1,1599 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.8.schema.json",
+  "title": "APIO GRAPH project 1.7",
+  "description": "Self-contained UTF-8 JSON project. Referential and numeric semantic validation is additionally required.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "APIO_GRAPH_PROJECT"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.8\\.[0-9]+$"
+    },
+    "createdWith": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "APIO GRAPH"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "widthPx": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 30000
+        },
+        "heightPx": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 30000
+        },
+        "background": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "paddingPx": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "widthPx",
+        "heightPx",
+        "background",
+        "paddingPx"
+      ]
+    },
+    "axes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/axis"
+        },
+        "y": {
+          "$ref": "#/$defs/axis"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "datasets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/dataset"
+      },
+      "maxItems": 1000
+    },
+    "series": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/series"
+      },
+      "maxItems": 1000
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/drawObject"
+      },
+      "maxItems": 100000
+    },
+    "calculations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/calculation"
+      },
+      "maxItems": 10000
+    },
+    "legend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        }
+      },
+      "required": [
+        "visible",
+        "anchor"
+      ]
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "xMin": {
+          "type": "number"
+        },
+        "xMax": {
+          "type": "number"
+        },
+        "yMin": {
+          "type": "number"
+        },
+        "yMax": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "xMin",
+        "xMax",
+        "yMin",
+        "yMax"
+      ]
+    },
+    "editor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selectedObjectId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "showPointMarkers": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "selectedObjectId",
+        "showPointMarkers"
+      ]
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "createdWith",
+    "project",
+    "page",
+    "axes",
+    "datasets",
+    "series",
+    "objects",
+    "calculations",
+    "legend",
+    "viewport",
+    "editor",
+    "extensions"
+  ],
+  "$defs": {
+    "point": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/point"
+    },
+    "anchor": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/anchor"
+    },
+    "axis": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/axis"
+    },
+    "dataset": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/dataset"
+    },
+    "series": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/series"
+    },
+    "drawObject": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/drawObject"
+    },
+    "calculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "kind": {
+          "enum": [
+            "linear-fit",
+            "polynomial-fit",
+            "exponential-fit",
+            "power-fit",
+            "savitzky-golay",
+            "moving-average",
+            "derivative",
+            "integral",
+            "interpolation",
+            "statistics",
+            "baseline",
+            "peaks",
+            "area",
+            "peak-fit",
+            "peak-fit-output",
+            "histogram",
+            "xrd-fit",
+            "xrd-output",
+            "xrd-calibration"
+          ]
+        },
+        "sourceDatasetIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "minItems": 1
+        },
+        "resultDatasetId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parameters": {
+          "type": "object",
+          "maxProperties": 60,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "integer",
+              "boolean",
+              "null",
+              "array",
+              "object"
+            ]
+          }
+        },
+        "algorithmVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "valid",
+            "outdated",
+            "invalid"
+          ]
+        },
+        "summary": {
+          "type": "object",
+          "maxProperties": 60,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "integer",
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "peaks": {
+              "type": "array",
+              "maxItems": 1000000,
+              "items": {
+                "$ref": "#/$defs/peakMeasurement"
+              }
+            },
+            "peakFit": {
+              "$ref": "#/$defs/peakFit"
+            },
+            "xrd": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "const": 1
+                },
+                "engine_version": {
+                  "enum": [
+                    "apio-xrd-1",
+                    "apio-xrd-2",
+                    "apio-xrd-3"
+                  ]
+                },
+                "phases": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 8192
+                      },
+                      "cif": {
+                        "type": "string",
+                        "maxLength": 8192
+                      },
+                      "space_group": {
+                        "type": "string",
+                        "maxLength": 8192
+                      },
+                      "cell": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "a": {
+                            "type": "number"
+                          },
+                          "b": {
+                            "type": "number"
+                          },
+                          "c": {
+                            "type": "number"
+                          },
+                          "alpha": {
+                            "type": "number"
+                          },
+                          "beta": {
+                            "type": "number"
+                          },
+                          "gamma": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "a",
+                          "b",
+                          "c",
+                          "alpha",
+                          "beta",
+                          "gamma"
+                        ]
+                      },
+                      "cell_sigma": {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "maxItems": 6,
+                        "minItems": 6
+                      },
+                      "volume_a3": {
+                        "type": "number"
+                      },
+                      "size_a": {
+                        "type": "number"
+                      },
+                      "size_sigma_a": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "size_001_a": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "size_001_sigma_a": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "weight_pct": {
+                        "type": "number"
+                      },
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "weight_sigma_pp": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "weight_background_shift_pp": {
+                        "type": "number"
+                      },
+                      "weight_nearby_fit_range_pct": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2
+                      },
+                      "cif_diagnostics": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 8192
+                        },
+                        "maxItems": 1000,
+                        "minItems": 0
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "cif",
+                      "space_group",
+                      "cell",
+                      "cell_sigma",
+                      "volume_a3",
+                      "size_a",
+                      "size_sigma_a",
+                      "size_001_a",
+                      "size_001_sigma_a",
+                      "weight_pct",
+                      "active",
+                      "weight_sigma_pp",
+                      "weight_background_shift_pp",
+                      "weight_nearby_fit_range_pct",
+                      "cif_diagnostics"
+                    ]
+                  },
+                  "maxItems": 6,
+                  "minItems": 1
+                },
+                "rwp_pct": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "zero_shift_deg": {
+                  "type": "number"
+                },
+                "notes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 8192
+                  },
+                  "maxItems": 1000,
+                  "minItems": 0
+                },
+                "composition_sensitive": {
+                  "type": "boolean"
+                },
+                "background_diagnostics": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "method": {
+                          "type": "string",
+                          "maxLength": 8192
+                        },
+                        "source": {
+                          "type": "string",
+                          "maxLength": 8192
+                        },
+                        "reviewed": {
+                          "type": "boolean"
+                        },
+                        "anchors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "two_theta_deg": {
+                                "type": "number"
+                              },
+                              "level": {
+                                "type": "number"
+                              },
+                              "tolerance": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "two_theta_deg",
+                              "level",
+                              "tolerance"
+                            ]
+                          },
+                          "maxItems": 64,
+                          "minItems": 4
+                        },
+                        "maximum_initial_support_error_in_tolerances": {
+                          "type": "number"
+                        },
+                        "maximum_refined_shift_in_tolerances": {
+                          "type": "number"
+                        },
+                        "maximum_refined_support_error_in_tolerances": {
+                          "type": "number"
+                        },
+                        "restraints_are_hard_bounds": {
+                          "type": "boolean"
+                        },
+                        "relative_restraint_scale_pct": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "method",
+                        "source",
+                        "reviewed",
+                        "anchors",
+                        "maximum_initial_support_error_in_tolerances",
+                        "maximum_refined_shift_in_tolerances",
+                        "maximum_refined_support_error_in_tolerances",
+                        "restraints_are_hard_bounds",
+                        "relative_restraint_scale_pct"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "elapsed_ms": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "wpd": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "rwp_pct": {
+                          "type": "number"
+                        },
+                        "cif_rwp_pct": {
+                          "type": "number"
+                        },
+                        "zero_shift_deg": {
+                          "type": "number"
+                        },
+                        "fwhm_reference_angles_deg": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          },
+                          "maxItems": 3,
+                          "minItems": 3
+                        },
+                        "starts": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "asymmetric": {
+                          "type": "boolean"
+                        },
+                        "phases": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "maxLength": 8192
+                              },
+                              "cell": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "a": {
+                                    "type": "number"
+                                  },
+                                  "b": {
+                                    "type": "number"
+                                  },
+                                  "c": {
+                                    "type": "number"
+                                  },
+                                  "alpha": {
+                                    "type": "number"
+                                  },
+                                  "beta": {
+                                    "type": "number"
+                                  },
+                                  "gamma": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "a",
+                                  "b",
+                                  "c",
+                                  "alpha",
+                                  "beta",
+                                  "gamma"
+                                ]
+                              },
+                              "apparent_size_a": {
+                                "type": "number"
+                              },
+                              "fwhm_at_2theta_deg": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "maxItems": 3,
+                                "minItems": 3
+                              },
+                              "active_lines": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "reached_bound": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "cell",
+                              "apparent_size_a",
+                              "fwhm_at_2theta_deg",
+                              "active_lines",
+                              "reached_bound"
+                            ]
+                          },
+                          "maxItems": 6,
+                          "minItems": 1
+                        },
+                        "reflections": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "phase": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 5
+                              },
+                              "hkl": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer"
+                                },
+                                "maxItems": 3,
+                                "minItems": 3
+                              },
+                              "two_theta_deg": {
+                                "type": "number"
+                              },
+                              "fwhm_deg": {
+                                "type": "number"
+                              },
+                              "scherrer_apparent_a": {
+                                "type": "number"
+                              },
+                              "integrated_intensity": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "phase",
+                              "hkl",
+                              "two_theta_deg",
+                              "fwhm_deg",
+                              "scherrer_apparent_a",
+                              "integrated_intensity"
+                            ]
+                          },
+                          "maxItems": 100000,
+                          "minItems": 0
+                        }
+                      },
+                      "required": [
+                        "rwp_pct",
+                        "cif_rwp_pct",
+                        "zero_shift_deg",
+                        "fwhm_reference_angles_deg",
+                        "starts",
+                        "asymmetric",
+                        "phases",
+                        "reflections"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "refinement": {
+                  "$ref": "#/$defs/xrdRefinementReport"
+                },
+                "exclusions": {
+                  "$ref": "#/$defs/xrdExclusions"
+                }
+              },
+              "required": [
+                "version",
+                "engine_version",
+                "phases",
+                "rwp_pct",
+                "zero_shift_deg",
+                "notes",
+                "composition_sensitive",
+                "background_diagnostics",
+                "elapsed_ms",
+                "wpd"
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "engine_version": {
+                        "const": "apio-xrd-2"
+                      }
+                    },
+                    "required": [
+                      "engine_version"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "refinement"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "engine_version": {
+                        "const": "apio-xrd-3"
+                      }
+                    },
+                    "required": [
+                      "engine_version"
+                    ]
+                  },
+                  "then": {
+                    "required": [
+                      "refinement",
+                      "exclusions"
+                    ]
+                  }
+                }
+              ]
+            },
+            "xrdCalibration": {
+              "$ref": "#/$defs/xrdCalibration"
+            }
+          }
+        },
+        "display": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "visible": {
+              "type": "boolean"
+            },
+            "stroke": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "label": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "visible",
+            "stroke",
+            "opacity",
+            "label"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "sourceDatasetIds",
+        "resultDatasetId",
+        "parameters",
+        "algorithmVersion",
+        "status",
+        "summary"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "xrd-fit"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "refinement": {
+                    "$ref": "#/$defs/xrdRefinementRecipe"
+                  },
+                  "settings": {
+                    "type": "object",
+                    "properties": {
+                      "excluded_ranges": {
+                        "type": "array",
+                        "maxItems": 64,
+                        "items": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 170
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 170
+                            }
+                          ],
+                          "items": false
+                        }
+                      }
+                    }
+                  },
+                  "calibrationId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                  },
+                  "calibrationConditionsConfirmed": {
+                    "type": "boolean"
+                  },
+                  "calibrationScope": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "instrument": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      "conditions": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      "geometry": {
+                        "const": "bragg-brentano-symmetric"
+                      },
+                      "wavelength": {
+                        "type": "number",
+                        "minimum": 0.1,
+                        "maximum": 5
+                      }
+                    },
+                    "required": [
+                      "instrument",
+                      "conditions",
+                      "geometry",
+                      "wavelength"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "xrd-calibration"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "algorithmVersion": {
+                "const": 1
+              },
+              "sourceDatasetIds": {
+                "maxItems": 1,
+                "type": "array"
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "const": 1
+                  },
+                  "squared_input": {
+                    "type": "boolean"
+                  },
+                  "holdout_ids": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 506,
+                    "items": {
+                      "type": "string"
+                    },
+                    "uniqueItems": true
+                  },
+                  "reference": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "standard": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "reference_source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "instrument": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "conditions": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "specimen_assumption": {
+                    "enum": [
+                      "specified",
+                      "negligible"
+                    ]
+                  },
+                  "wavelength": {
+                    "type": "number"
+                  },
+                  "geometry": {
+                    "const": "bragg-brentano-symmetric"
+                  },
+                  "tolerance": {
+                    "type": "number"
+                  },
+                  "use_uncertainty": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "version",
+                  "squared_input",
+                  "holdout_ids",
+                  "reference",
+                  "standard",
+                  "reference_source",
+                  "instrument",
+                  "conditions",
+                  "specimen_assumption",
+                  "wavelength",
+                  "geometry",
+                  "tolerance",
+                  "use_uncertainty"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "textPart": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/textPart"
+    },
+    "peakMeasurement": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/peakMeasurement"
+    },
+    "diagramTable": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/diagramTable"
+    },
+    "uncertaintyAxis": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/uncertaintyAxis"
+    },
+    "peakFitComponent": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/peakFitComponent"
+    },
+    "peakFit": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/peakFit"
+    },
+    "xrdRefinementRecipe": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.6.schema.json#/$defs/xrdRefinementRecipe"
+    },
+    "xrdRefinementReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "algorithm": {
+          "const": "bounded-lm-v1"
+        },
+        "warm_start": {
+          "enum": [
+            "apio-xrd-1",
+            "masked-pattern-search-v1"
+          ]
+        },
+        "stop": {
+          "enum": [
+            "gradient",
+            "step",
+            "objective",
+            "iteration-limit",
+            "stalled",
+            "fixed"
+          ]
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "evaluations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "independent_ids": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "parameters": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 600
+              },
+              "unit": {
+                "enum": [
+                  "Å",
+                  "°",
+                  "1"
+                ]
+              },
+              "value": {
+                "type": "number"
+              },
+              "lower": {
+                "type": "number"
+              },
+              "upper": {
+                "type": "number"
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "refine": {
+                "type": "boolean"
+              },
+              "state": {
+                "enum": [
+                  "fixed",
+                  "refined",
+                  "linked"
+                ]
+              },
+              "at_bound": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "unit",
+              "value",
+              "lower",
+              "upper",
+              "scale",
+              "refine",
+              "state",
+              "at_bound"
+            ]
+          }
+        },
+        "objective_sse": {
+          "type": "number",
+          "minimum": 0
+        },
+        "observation_sse": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "condition": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "correlations": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "algorithm",
+        "warm_start",
+        "stop",
+        "iterations",
+        "evaluations",
+        "independent_ids",
+        "parameters",
+        "objective_sse",
+        "observation_sse",
+        "rank",
+        "condition",
+        "correlations"
+      ]
+    },
+    "xrdExclusions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ranges": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 170
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 170
+              }
+            ],
+            "items": false
+          },
+          "minItems": 1
+        },
+        "included_count": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 200000
+        },
+        "excluded_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200000
+        }
+      },
+      "required": [
+        "ranges",
+        "included_count",
+        "excluded_count"
+      ]
+    },
+    "xrdCalibration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "method": {
+          "const": "gaussian-caglioti-v1"
+        },
+        "engine_version": {
+          "const": "apio-xrd-calibration-1"
+        },
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "observations": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 512,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "angle": {
+                    "type": "number"
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "sigma": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "angle",
+                  "value",
+                  "sigma"
+                ]
+              }
+            },
+            "squared_input": {
+              "type": "boolean"
+            },
+            "holdout_ids": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 506,
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "reference": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "number"
+              }
+            },
+            "standard": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "reference_source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "instrument": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "conditions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "specimen_assumption": {
+              "enum": [
+                "specified",
+                "negligible"
+              ]
+            },
+            "wavelength": {
+              "type": "number"
+            },
+            "geometry": {
+              "const": "bragg-brentano-symmetric"
+            },
+            "tolerance": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "version",
+            "observations",
+            "squared_input",
+            "holdout_ids",
+            "reference",
+            "standard",
+            "reference_source",
+            "instrument",
+            "conditions",
+            "specimen_assumption",
+            "wavelength",
+            "geometry",
+            "tolerance"
+          ]
+        },
+        "coefficients": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number"
+          }
+        },
+        "covariance": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          ]
+        },
+        "covariance_model": {
+          "enum": [
+            "known-sigma-linear",
+            "delta-method",
+            "residual-estimate"
+          ]
+        },
+        "rank": {
+          "const": 3
+        },
+        "condition": {
+          "type": "number"
+        },
+        "range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "training_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "holdout_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "degrees_of_freedom": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "training_sse": {
+          "type": "number"
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 512,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "angle": {
+                "type": "number"
+              },
+              "role": {
+                "enum": [
+                  "training",
+                  "holdout"
+                ]
+              },
+              "observed_squared": {
+                "type": "number"
+              },
+              "reference_squared": {
+                "type": "number"
+              },
+              "instrument_squared": {
+                "type": "number"
+              },
+              "predicted_squared": {
+                "type": "number"
+              },
+              "residual": {
+                "type": "number"
+              },
+              "standardized": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "angle",
+              "role",
+              "observed_squared",
+              "reference_squared",
+              "instrument_squared",
+              "predicted_squared",
+              "residual",
+              "standardized"
+            ]
+          }
+        },
+        "validation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "held-out-widths"
+            },
+            "relative_rms": {
+              "type": "number"
+            },
+            "maximum_standardized": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "within_range": {
+              "type": "boolean"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "relative_rms",
+            "maximum_standardized",
+            "within_range",
+            "passed"
+          ]
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "notes": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "required": [
+        "version",
+        "method",
+        "engine_version",
+        "request",
+        "coefficients",
+        "covariance",
+        "covariance_model",
+        "rank",
+        "condition",
+        "range",
+        "training_count",
+        "holdout_count",
+        "degrees_of_freedom",
+        "training_sse",
+        "rows",
+        "validation",
+        "source_sha256",
+        "notes"
+      ]
+    }
+  }
+}

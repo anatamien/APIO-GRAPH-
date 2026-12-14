@@ -1,0 +1,681 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.16.schema.json",
+  "title": "APIO GRAPH project 1.16",
+  "description": "APH 1.15 plus a scalar conditional size/strain estimate from reviewed isolated lines and a calibration curve.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/format"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.16\\.[0-9]+$"
+    },
+    "createdWith": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/createdWith"
+    },
+    "project": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/project"
+    },
+    "page": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/page"
+    },
+    "axes": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/axes"
+    },
+    "datasets": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/datasets"
+    },
+    "series": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/series"
+    },
+    "objects": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/objects"
+    },
+    "calculations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "xrd-broadening"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "then": {
+          "$ref": "#/$defs/broadeningCalculation"
+        },
+        "else": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.15.schema.json#/properties/calculations/items"
+        }
+      },
+      "maxItems": 10000
+    },
+    "legend": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/legend"
+    },
+    "viewport": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/viewport"
+    },
+    "editor": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/editor"
+    },
+    "extensions": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/extensions"
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "createdWith",
+    "project",
+    "page",
+    "axes",
+    "datasets",
+    "series",
+    "objects",
+    "calculations",
+    "legend",
+    "viewport",
+    "editor",
+    "extensions"
+  ],
+  "$defs": {
+    "broadeningCalculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/id"
+        },
+        "kind": {
+          "const": "xrd-broadening"
+        },
+        "sourceDatasetIds": {
+          "type": "array",
+          "items": {
+            "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/id"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "description": "Sample dataset, then the result curve of the linked calibration."
+        },
+        "resultDatasetId": {
+          "type": "null"
+        },
+        "parameters": {
+          "$ref": "#/$defs/broadeningParameters"
+        },
+        "algorithmVersion": {
+          "const": 1
+        },
+        "status": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/status"
+        },
+        "summary": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/summary",
+          "type": "object",
+          "required": [
+            "formula"
+          ],
+          "properties": {
+            "formula": {
+              "const": "conditional-size-strain"
+            },
+            "errorCode": {
+              "type": "string"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "xrdBroadening": {
+              "$ref": "#/$defs/broadeningResult"
+            }
+          },
+          "required": [
+            "xrdBroadening"
+          ]
+        },
+        "display": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/display"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "sourceDatasetIds",
+        "resultDatasetId",
+        "parameters",
+        "algorithmVersion",
+        "status",
+        "summary"
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "valid"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "data"
+        ]
+      }
+    },
+    "broadeningParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "calibrationId": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/id"
+        },
+        "calibrationSourceSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "phaseId": {
+          "$ref": "#/$defs/phaseId"
+        },
+        "reviewedIsolated": {
+          "const": true
+        },
+        "scope": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/allOf/0/then/properties/parameters/properties/calibrationScope"
+        },
+        "zeroBound": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "peaks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assignedPeak"
+          },
+          "minItems": 5,
+          "maxItems": 512
+        },
+        "heldOut": {
+          "$ref": "#/$defs/heldOut"
+        },
+        "sigma": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "dataset"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "constant"
+                },
+                "value": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          ]
+        },
+        "resultName": {
+          "type": "string"
+        },
+        "sourceUnits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ]
+        },
+        "sourceSeriesIds": {
+          "type": "array",
+          "items": {
+            "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/id"
+          },
+          "minItems": 0,
+          "maxItems": 2
+        },
+        "calculatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "calibrationId",
+        "calibrationSourceSha256",
+        "phaseId",
+        "reviewedIsolated",
+        "scope",
+        "zeroBound",
+        "peaks",
+        "heldOut",
+        "sigma"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "phaseId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "assignedPeak": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "center_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 170
+        },
+        "range_deg": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 170
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "center_deg",
+        "range_deg"
+      ]
+    },
+    "heldOut": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 510
+      },
+      "minItems": 2,
+      "maxItems": 509,
+      "uniqueItems": true
+    },
+    "broadeningResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "engine_version": {
+          "const": "apio-xrd-broadening-1"
+        },
+        "method": {
+          "const": "lorentzian-size-strain-v1"
+        },
+        "phase_id": {
+          "$ref": "#/$defs/phaseId"
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "calibration_source_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "peaks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/broadeningPeak"
+          },
+          "minItems": 5,
+          "maxItems": 512
+        },
+        "held_out": {
+          "$ref": "#/$defs/heldOut"
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "interior"
+                },
+                "angstrom": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "interval95": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "kind",
+                "angstrom",
+                "interval95"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "lower-only"
+                },
+                "lower95_nominal": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "lower95_nominal"
+              ]
+            }
+          ]
+        },
+        "inverse_size_per_a": {
+          "$ref": "#/$defs/nonnegativeEstimate"
+        },
+        "strain": {
+          "$ref": "#/$defs/nonnegativeEstimate"
+        },
+        "conditional_covariance": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "calibration_covariance_deg2": {
+          "$ref": "#/$defs/peakCovariance"
+        },
+        "total_covariance_deg2": {
+          "$ref": "#/$defs/peakCovariance"
+        },
+        "held_covariance_deg2": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 509
+          },
+          "minItems": 2,
+          "maxItems": 509
+        },
+        "held_residual_deg": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 509
+        },
+        "scaled_condition": {
+          "type": "number",
+          "minimum": 1,
+          "exclusiveMaximum": 10000
+        },
+        "training_chi_square": {
+          "type": "number",
+          "minimum": 0
+        },
+        "training_degrees_of_freedom": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 508
+        },
+        "max_held_z": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 0,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "version",
+        "engine_version",
+        "method",
+        "phase_id",
+        "source_sha256",
+        "calibration_source_sha256",
+        "peaks",
+        "held_out",
+        "size",
+        "inverse_size_per_a",
+        "strain",
+        "conditional_covariance",
+        "calibration_covariance_deg2",
+        "total_covariance_deg2",
+        "held_covariance_deg2",
+        "held_residual_deg",
+        "scaled_condition",
+        "training_chi_square",
+        "training_degrees_of_freedom",
+        "max_held_z",
+        "notes"
+      ],
+      "if": {
+        "properties": {
+          "size": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "lower-only"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "inverse_size_per_a": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "upper-only"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "inverse_size_per_a": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "interior"
+              }
+            }
+          }
+        }
+      }
+    },
+    "broadeningPeak": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "center_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 170
+        },
+        "range_deg": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 170
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "lorentz_fwhm_deg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "conditional_variance_deg2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "d_lorentz_d_gaussian_square": {
+          "type": "number"
+        },
+        "area": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "background": {
+          "type": "number"
+        },
+        "voigt_fwhm_deg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "reduced_chi_square": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "center_deg",
+        "range_deg",
+        "lorentz_fwhm_deg",
+        "conditional_variance_deg2",
+        "d_lorentz_d_gaussian_square",
+        "area",
+        "background",
+        "voigt_fwhm_deg",
+        "reduced_chi_square"
+      ]
+    },
+    "nonnegativeEstimate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "interior"
+            },
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "interval95": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "kind",
+            "value",
+            "interval95"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "upper-only"
+            },
+            "upper95_nominal": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "upper95_nominal"
+          ]
+        }
+      ]
+    },
+    "peakCovariance": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 5,
+        "maxItems": 512
+      },
+      "minItems": 5,
+      "maxItems": 512
+    }
+  }
+}

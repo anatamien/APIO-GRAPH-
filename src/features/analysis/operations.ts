@@ -6,7 +6,7 @@ import {dependencyIndex,datasetUnits} from '../../domain/dependencies';
 import {baseline,findSignalPeaks,integrateSignal} from '../../domain/math/signals';
 
 export function calculatePreview(kind: CalculationKind, points: readonly XY[], parameters: Record<string, unknown>,reference?:readonly XY[]): CalculationResult {
-  if(kind==='xrd-fit'||kind==='xrd-output')throw new MathError('XRD_NATIVE_REQUIRED');
+  if(kind==='xrd-fit'||kind==='xrd-output'||kind==='xrd-calibration'||kind==='xrd-broadening')throw new MathError('XRD_NATIVE_REQUIRED');
   let selected = points;
   if (parameters.rowRange !== undefined) {
     const rows = parameters.rowRange;

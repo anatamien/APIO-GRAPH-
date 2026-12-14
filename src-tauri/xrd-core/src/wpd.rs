@@ -125,7 +125,7 @@ fn width(profile: &[f64], theta: f64) -> f64 {
 }
 
 pub(crate) fn apparent_scherrer(wavelength: f64, two_theta_deg: f64, fwhm_deg: f64) -> f64 {
-    0.9 * wavelength / (fwhm_deg.to_radians() * (two_theta_deg.to_radians() / 2.0).cos())
+    crate::scherrer::scherrer_length(0.9, wavelength, two_theta_deg, fwhm_deg)
 }
 
 struct PeakShape {
@@ -168,7 +168,11 @@ impl PeakShape {
 }
 
 impl Problem<'_> {
-    fn solve(&self, parameters: Parameters, initial: &[f64], sweeps: usize) -> Solution {
+    fn kernels<'b>(
+        &'b self,
+        parameters: &'b Parameters,
+        weighted: bool,
+    ) -> impl Iterator<Item = Kernel> + 'b {
         let g = self.grid;
         let cells: Vec<_> = self
             .ids
@@ -178,70 +182,72 @@ impl Problem<'_> {
             .collect();
         let first = g.x[0];
         let last = *g.x.last().unwrap();
-        let kernels: Vec<_> = self
-            .lines
-            .iter()
-            .map(|line| {
-                let theta_factor = (line.hkl.dot(&(cells[line.phase] * line.hkl))).sqrt() / 2.0;
-                let cell_terms = self.phases[self.ids[line.phase]].cell_groups.len();
-                let profile = &parameters.phase[line.phase][cell_terms..];
-                let mut peaks = Vec::with_capacity(2);
-                let mut low = last;
-                let mut high = first;
-                for (&wave, &fraction) in self
-                    .scan
-                    .radiation
-                    .wavelengths_a
-                    .iter()
-                    .zip(&self.scan.radiation.relative_intensity)
-                {
-                    let s = wave * theta_factor;
-                    if !(0.0..1.0).contains(&s) {
-                        return Kernel::default();
-                    }
-                    let theta = s.asin();
-                    let center = 2.0 * theta.to_degrees() + parameters.zero;
-                    let w = width(profile, theta);
-                    let shape = PeakShape::new(w, &profile[2..]);
-                    low = low.min(center - (6.0 * shape.low).min(12.0));
-                    high = high.max(center + (6.0 * shape.high).min(12.0));
-                    peaks.push((center, w, fraction));
-                }
-                let (center, w, _) = peaks[0];
-                if center < first || center > last {
+        self.lines.iter().map(move |line| {
+            let theta_factor = (line.hkl.dot(&(cells[line.phase] * line.hkl))).sqrt() / 2.0;
+            let cell_terms = self.phases[self.ids[line.phase]].cell_groups.len();
+            let profile = &parameters.phase[line.phase][cell_terms..];
+            let mut peaks = Vec::with_capacity(2);
+            let mut low = last;
+            let mut high = first;
+            for (&wave, &fraction) in self
+                .scan
+                .radiation
+                .wavelengths_a
+                .iter()
+                .zip(&self.scan.radiation.relative_intensity)
+            {
+                let s = wave * theta_factor;
+                if !(0.0..1.0).contains(&s) {
                     return Kernel::default();
                 }
-                let start = g.x.partition_point(|&x| x < low);
-                let stop = g.x.partition_point(|&x| x <= high);
-                let mut values = vec![0.0; stop - start];
-                for (c, w, fraction) in peaks {
-                    if self.asymmetric {
-                        let shape = PeakShape::new(w, &profile[2..]);
-                        for (k, v) in values.iter_mut().enumerate() {
-                            *v += fraction * shape.density(g.x[start + k] - c);
-                        }
-                        continue;
-                    }
-                    let gauss = fraction * 0.55 * 0.9394372787 / w;
-                    let lorentz = fraction * 0.45 * std::f64::consts::FRAC_2_PI / w;
+                let theta = s.asin();
+                let center = 2.0 * theta.to_degrees() + parameters.zero;
+                let w = width(profile, theta);
+                let shape = PeakShape::new(w, &profile[2..]);
+                low = low.min(center - (6.0 * shape.low).min(12.0));
+                high = high.max(center + (6.0 * shape.high).min(12.0));
+                peaks.push((center, w, fraction));
+            }
+            let (center, w, _) = peaks[0];
+            if center < first || center > last {
+                return Kernel::default();
+            }
+            let start = g.x.partition_point(|&x| x < low);
+            let stop = g.x.partition_point(|&x| x <= high);
+            let mut values = vec![0.0; stop - start];
+            for (c, w, fraction) in peaks {
+                if self.asymmetric {
+                    let shape = PeakShape::new(w, &profile[2..]);
                     for (k, v) in values.iter_mut().enumerate() {
-                        let z = ((g.x[start + k] - c) / w).powi(2);
-                        *v += gauss * (-4.0 * std::f64::consts::LN_2 * z).exp()
-                            + lorentz / (1.0 + 4.0 * z);
+                        *v += fraction * shape.density(g.x[start + k] - c);
                     }
+                    continue;
                 }
+                let gauss = fraction * 0.55 * 0.9394372787 / w;
+                let lorentz = fraction * 0.45 * std::f64::consts::FRAC_2_PI / w;
+                for (k, v) in values.iter_mut().enumerate() {
+                    let z = ((g.x[start + k] - c) / w).powi(2);
+                    *v += gauss * (-4.0 * std::f64::consts::LN_2 * z).exp()
+                        + lorentz / (1.0 + 4.0 * z);
+                }
+            }
+            if weighted {
                 for (v, w) in values.iter_mut().zip(&g.sw[start..stop]) {
                     *v *= w;
                 }
-                Kernel {
-                    start,
-                    norm: dot(&values, &values),
-                    weighted: values,
-                    center,
-                    width: w,
-                }
-            })
-            .collect();
+            }
+            Kernel {
+                start,
+                norm: dot(&values, &values),
+                weighted: values,
+                center,
+                width: w,
+            }
+        })
+    }
+    fn solve(&self, parameters: Parameters, initial: &[f64], sweeps: usize) -> Solution {
+        let g = self.grid;
+        let kernels: Vec<_> = self.kernels(&parameters, true).collect();
         let mut area = initial.to_vec();
         area.resize(self.lines.len(), 0.0);
         let mut residual: Vec<_> =
@@ -515,19 +521,47 @@ pub fn run(
             }
         })
         .collect();
-    let profile: Vec<_> = full
-        .y
-        .iter()
-        .zip(&best.residual)
-        .zip(&full.sw)
-        .map(|((&y, &r), &w)| y - r / w)
-        .collect();
-    let background = profile
-        .iter()
-        .zip(signal)
-        .zip(&full.sw)
-        .map(|((&y, s), w)| y - s / w)
-        .collect::<Vec<f64>>();
+    let (profile, background) = if full.sw.contains(&0.) {
+        let weighted_residual: Vec<_> = full
+            .y
+            .iter()
+            .zip(&full.base)
+            .zip(&full.sw)
+            .zip(&signal)
+            .map(|(((y, b), w), s)| (y - b) * w - s)
+            .collect();
+        let background = full
+            .background_from_residual(&weighted_residual)
+            .expect("zero weights retain an unweighted basis");
+        let mut unweighted_signal = vec![0.; full.x.len()];
+        // Stream one kernel at a time: no second collection of all peak arrays.
+        for (kernel, &area) in complete.kernels(&best.parameters, false).zip(&best.area) {
+            if area > 0. {
+                apply(&kernel, &mut unweighted_signal, area);
+            }
+        }
+        let profile = background
+            .iter()
+            .zip(unweighted_signal)
+            .map(|(b, s)| b + s)
+            .collect::<Vec<_>>();
+        (profile, background)
+    } else {
+        let profile: Vec<_> = full
+            .y
+            .iter()
+            .zip(&best.residual)
+            .zip(&full.sw)
+            .map(|((&y, &r), &w)| y - r / w)
+            .collect();
+        let background = profile
+            .iter()
+            .zip(signal)
+            .zip(&full.sw)
+            .map(|((&y, s), w)| y - s / w)
+            .collect::<Vec<f64>>();
+        (profile, background)
+    };
     ensure!(
         !opt.anchored_background || background.iter().all(|b| b.is_finite() && *b >= -1e-9),
         "WPD produced a negative anchored background; it is not an accepted decomposition"
@@ -564,6 +598,8 @@ mod tests {
             cell_range: 0.0,
             zero_range: 0.15,
             layered: false,
+            profile_model: None,
+            fcj_geometry: None,
             instrument: None,
         };
         let phases = [Phase {
@@ -678,6 +714,8 @@ mod tests {
             cell_range: 0.12,
             zero_range: 0.15,
             layered: false,
+            profile_model: None,
+            fcj_geometry: None,
             instrument: None,
         };
         let hkl = [

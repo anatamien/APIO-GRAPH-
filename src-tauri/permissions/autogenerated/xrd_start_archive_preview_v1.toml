@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-xrd-start-archive-preview-v1"
+description = "Enables the xrd_start_archive_preview_v1 command without any pre-configured scope."
+commands.allow = ["xrd_start_archive_preview_v1"]
+
+[[permission]]
+identifier = "deny-xrd-start-archive-preview-v1"
+description = "Denies the xrd_start_archive_preview_v1 command without any pre-configured scope."
+commands.deny = ["xrd_start_archive_preview_v1"]

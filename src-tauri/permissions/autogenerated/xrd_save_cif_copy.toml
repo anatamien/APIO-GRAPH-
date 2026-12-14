@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-xrd-save-cif-copy"
+description = "Enables the xrd_save_cif_copy command without any pre-configured scope."
+commands.allow = ["xrd_save_cif_copy"]
+
+[[permission]]
+identifier = "deny-xrd-save-cif-copy"
+description = "Denies the xrd_save_cif_copy command without any pre-configured scope."
+commands.deny = ["xrd_save_cif_copy"]

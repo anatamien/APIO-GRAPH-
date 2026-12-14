@@ -2,6 +2,11 @@ import {ParameterGroup,ContextHelp} from '../../app/controls';
 import {OperationSelect,OperationMenu} from './AnalysisNavigation';
 import {AnalysisActions} from './AnalysisActions';
 import {HistogramPanel} from './HistogramPanel';
+import {CalibrationPanel} from './xrd/calibration/CalibrationPanel';
+import {BroadeningPanel} from './xrd/broadening/BroadeningPanel';
+import {ScherrerPanel} from './xrd/scherrer/ScherrerPanel';
+import {getScherrerReport,saveScherrerReport} from './xrd/scherrer/project';
+import {applyBroadening,type BroadeningParameters} from './xrd/broadening/operations';
 import {XrdPanel} from './xrd/XrdPanel';
 import {PeakFitPanel} from './PeakFitPanel';
 import {analysisPreferences} from '../settings/toolPreferences';
@@ -23,15 +28,15 @@ import type {SignalInteractionStore} from './signalInteraction';
 addTranslations(analysisTranslations);
 export interface AnalysisPanelProps { project: ProjectDocument; onChange: (label: string, transform: (p: ProjectDocument) => ProjectDocument) => void; t: (key: string) => string; onClose: () => void; sourceSeriesId?:string;calculationId?:string;initialOperation?:CalculationKind;onCreateGraph?:(project:ProjectDocument)=>void;onDataResults?:()=>void;interaction?:SignalInteractionStore;onRevealPeak?:(point:XY)=>void;onSourcePicked?:(id:string)=>void }
 
-export const analysisOperations: CalculationKind[] = ['linear-fit', 'polynomial-fit', 'exponential-fit', 'power-fit', 'savitzky-golay', 'moving-average', 'derivative', 'integral', 'interpolation', 'statistics','baseline','peaks','area','peak-fit','histogram','xrd-fit'];
+export const analysisOperations: CalculationKind[] = ['linear-fit', 'polynomial-fit', 'exponential-fit', 'power-fit', 'savitzky-golay', 'moving-average', 'derivative', 'integral', 'interpolation', 'statistics','baseline','peaks','area','peak-fit','histogram','xrd-fit','xrd-calibration','xrd-broadening'];
 const isFit = (kind: string) => kind.endsWith('-fit');
 const number = (value: number) => Number(value.toPrecision(6)).toString();
 const labels: Record<string, string> = { rwp:'rwp',wpdRwp:'wpdRwp',phaseCount:'phaseCount',peakCount:'signal.peakCount',incompleteCount:'signal.incompleteCount',excludedFilters:'signal.excludedFilters',excludedUndefined:'signal.excludedUndefined',relativeHeight:'signal.relativeHeight',absoluteIntegral:'signal.absoluteIntegral',backgroundCount:'signal.backgroundCount',relativeChange:'signal.relativeChange',iterations:'signal.usedIterations', n: 'mathN', degree: 'degree', window: 'window', minX: 'mathMinX', maxX: 'mathMaxX', minY: 'mathMinY', maxY: 'mathMaxY', meanY: 'mathMeanY', medianY: 'mathMedianY', stdDevY: 'mathStdDevY', sumY: 'mathSumY', rangeX: 'mathRangeX', rangeY: 'mathRangeY', pearsonR: 'mathPearsonR', integral: 'integral', startX: 'rangeMin', endX: 'rangeMax' };
 const coefficient = /^(a|b|A|B|c[0-9]+)$/;
 
-export function Summary({ summary, t }: { summary: Record<string, unknown>; t: AnalysisPanelProps['t'] }) {
+export function Summary({ summary, t, decomposition }: { summary: Record<string, unknown>; t: AnalysisPanelProps['t']; decomposition?: boolean }) {
   return <>
-    <dl className="analysis-summary">{Object.entries(summary).filter(([key]) => labels[key] || key === 'rSquared' || coefficient.test(key)).map(([key, value]) => <div key={key} style={{ display: 'contents' }}><dt>{key === 'rSquared' ? 'R²' : labels[key] ? t(labels[key]) : key}</dt><dd>{value === null ? t('undefined') : typeof value === 'number' ? number(value) : String(value)}</dd></div>)}</dl>
+    <dl className="analysis-summary">{Object.entries(summary).filter(([key]) => labels[key] || key === 'rSquared' || coefficient.test(key)).map(([key, value]) => <div key={key} style={{ display: 'contents' }}><dt>{key === 'rSquared' ? 'R²' : key === 'rwp' && decomposition ? t('decomposition.rwp') : labels[key] ? t(labels[key]) : key}</dt><dd>{value === null ? t('undefined') : typeof value === 'number' ? number(value) : String(value)}</dd></div>)}</dl>
     {typeof summary.rSquaredReason === 'string' && <p className="analysis-note">{t(summary.rSquaredReason)}</p>}
     {typeof summary.warning === 'string' && <p className="analysis-error" role="status">{t(summary.warning)}</p>}
   </>;
@@ -52,7 +57,7 @@ function equationFor(kind: CalculationKind, summary: CalculationResult['summary'
 }
 
 /** Only the SVG preview is reduced; the worker always receives full input arrays. */
-export function PreviewPlot({ source, points, t }: { source: readonly XY[]; points: readonly XY[]; t: AnalysisPanelProps['t'] }) {
+export function PreviewPlot({ source, points, excludedRanges=[], t }: { source: readonly XY[]; points: readonly XY[]; excludedRanges?:readonly (readonly [number,number])[]; t: AnalysisPanelProps['t'] }) {
   const paths = useMemo(() => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const values of [source, points]) for (const p of values) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
@@ -71,7 +76,9 @@ export function PreviewPlot({ source, points, t }: { source: readonly XY[]; poin
     return { source: path(source), result: path(points), minX, maxX };
   }, [source, points]);
   return <svg className="analysis-preview" viewBox="0 0 340 178" role="img" aria-label={t('preview')}>
-    <title>{t('preview')}</title><path d="M32 16V148H322" fill="none" stroke="#a8adb4" strokeWidth="0.8" />
+    <title>{t('preview')}</title>
+    {excludedRanges.map(([a,b],i)=>{const lo=Math.max(paths.minX,a),hi=Math.min(paths.maxX,b),span=paths.maxX-paths.minX||1;return hi<lo?null:<rect key={i} data-excluded-range="true" x={32+286*(lo-paths.minX)/span} y={16} width={Math.max(.5,286*(hi-lo)/span)} height={132} fill="currentColor" fillOpacity={.08}><title>{a} — {b}</title></rect>})}
+    <path d="M32 16V148H322" fill="none" stroke="#a8adb4" strokeWidth="0.8" />
     <path d={paths.source} fill="none" stroke="#a8adb4" strokeWidth="1" strokeDasharray="3 3" />
     <path d={paths.result} fill="none" stroke="#476e98" strokeWidth="1.8" />
     <g fontSize="10" fontFamily="Courier New" fill="currentColor"><text x="32" y="166">{number(paths.minX)}</text><text x="318" y="166" textAnchor="end">{number(paths.maxX)}</text></g>
@@ -83,7 +90,35 @@ interface Preview { result: CalculationResult; kind: CalculationKind; parameters
 export function AnalysisPanel(props:AnalysisPanelProps){
  const [operation,setOperation]=useState<CalculationKind>(()=>props.project.calculations.find(c=>c.id===props.calculationId)?.kind??props.initialOperation??'linear-fit');
  const [source,setSource]=useState(props.sourceSeriesId);
- return operation==='xrd-fit'?<XrdPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='histogram'?<HistogramPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='peak-fit'?<PeakFitPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:isSignalKind(operation)?<SignalAnalysisPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} operation={operation} onOperation={setOperation}/>:<LegacyAnalysisPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} operation={operation} onOperation={setOperation}/>;
+ return operation==='xrd-broadening'?<BroadeningAnalysisPanel key={operation} {...props} source={source} onSource={setSource} onOperation={setOperation}/>:operation==='xrd-calibration'?<CalibrationPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='xrd-fit'?<XrdPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='histogram'?<HistogramPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='peak-fit'?<PeakFitPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:isSignalKind(operation)?<SignalAnalysisPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} operation={operation} onOperation={setOperation}/>:<LegacyAnalysisPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} operation={operation} onOperation={setOperation}/>;
+}
+function BroadeningAnalysisPanel({project,source,onSource,onOperation,calculationId,onChange,onClose,onDataResults,t}:AnalysisPanelProps&{source?:string;onSource:(id:string)=>void;onOperation:(kind:CalculationKind)=>void}){
+ const editing=project.calculations.find(c=>c.id===calculationId&&c.kind==='xrd-broadening');
+ const index=dependencyIndex(project),curves=seriesByDataset(project.series);
+ const raw=project.datasets.filter(d=>d.role==='raw');
+ const calibrationInputs=new Set(project.calculations.filter(c=>c.kind==='xrd-calibration').map(c=>c.sourceDatasetIds[0]));
+ const selectedCurve=project.series.find(s=>s.id===source);
+ const selectedId=selectedCurve?.datasetId??source?.replace(/^dataset:/,'');
+ const fallback=raw.find(d=>!calibrationInputs.has(d.id))??raw[0];
+ const sourceId=editing?'dataset:'+editing.sourceDatasetIds[0]:selectedId&&index.datasets.get(selectedId)?.role==='raw'?(selectedCurve?.id??'dataset:'+selectedId):fallback?'dataset:'+fallback.id:'';
+ const extra=raw.filter(d=>!curves.has(d.id)||sourceId==='dataset:'+d.id);
+ const options:[string,string][]=[...project.series.filter(s=>index.datasets.get(s.datasetId)?.role==='raw').map(s=>[s.id,s.name] as [string,string]),...extra.map(d=>['dataset:'+d.id,d.name] as [string,string])];
+ return <Panel title={t('xrd-broadening')} onClose={onClose} t={t} className="analysis-panel xrd-broadening-panel"
+  headerControl={!editing&&<OperationSelect operation="xrd-broadening" onChange={onOperation} t={t}/>}
+  headerActions={<OperationMenu operation="xrd-broadening" onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>}>
+  <ParameterGroup title={t('sourceSeries')}>
+   <Select label={t('sourceSeries')} value={sourceId} disabled={!!editing||!options.length} items={options} onChange={onSource}/>
+  </ParameterGroup>
+  {!editing&&<ScherrerPanel key={project.project.id} t={t} stored={getScherrerReport(project)}
+     onStore={report=>onChange(t('scherrer.toProject'),current=>current.project.id===project.project.id
+      ?saveScherrerReport(current,report):current)}/>}
+  {sourceId&&<BroadeningPanel key={sourceId} project={project} sourceId={sourceId}
+   initial={editing?.parameters as unknown as BroadeningParameters|undefined}
+   onApply={(parameters,result)=>onChange(editing?'UpdateCalculation':'AddCalculation',current=>{
+    if(!calculationInputsUnchanged(current,project))throw new MathError('MATH_PREVIEW_STALE');
+    return applyBroadening(current,sourceId,parameters,result,editing?.id);
+   })}/>}
+ </Panel>;
 }
 function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calculationId,onDataResults,operation,onOperation,onSourcePicked }: AnalysisPanelProps&{operation:CalculationKind;onOperation:(kind:CalculationKind)=>void}) {
   const editing=project.calculations.find(c=>c.id===calculationId),initialDataset=project.datasets.find(d=>d.id===(project.series.find(s=>s.id===sourceSeriesId)?.datasetId??sourceSeriesId?.replace(/^dataset:/,'')))??project.datasets[0],saved=editing?.parameters??analysisPreferences(operation,initialDataset?.points.length),initialRange=saved.fitRange??saved.range;
@@ -223,7 +258,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
       {project.calculations.slice(-30).map(c => <details key={c.id} style={{ marginTop: 10 }}><summary className="analysis-status">{project.series.find(s => s.datasetId === c.resultDatasetId)?.name ?? t(c.kind)} · {t(c.status === 'valid' ? 'analysisValid' : c.status === 'outdated' ? 'outdated' : 'error')}</summary>
         {c.status !== 'valid' && <p className="analysis-note">{t('analysisRetained')}</p>}
         {typeof c.summary.errorCode === 'string' && <p className="analysis-error" role="status">{t(c.summary.errorCode)}</p>}
-        <Summary summary={c.summary} t={t} />
+        <Summary summary={c.summary} t={t} decomposition={!!c.data?.xrd?.decomposition} />
       </details>)}
       {project.calculations.length>30&&onDataResults&&<button onClick={onDataResults}>{t('data.results')} ({project.calculations.length})</button>}
     </div>}

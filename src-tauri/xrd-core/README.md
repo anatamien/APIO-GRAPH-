@@ -16,6 +16,15 @@ broadening/texture and zero shift. Optional WPD frees nonnegative reflection
 areas against the retained structural background. Model fractions are not WPD
 fractions. Apparent sizes require the documented instrument assumptions.
 
+The optional version-1 `refinement` recipe selects `apio-xrd-2` / `bounded-lm-v1`.
+It adds physical fixed/refined parameters, bounds and exact affine links. The
+legacy multistart search initializes a bounded least-squares refinement that
+re-solves linear nuisance parameters at each residual evaluation. Omitting the
+recipe preserves `apio-xrd-1`. A `parameters` request inspects the supported CIF
+parameters without fitting observations. See `../../docs/17-XRD-REFINEMENT.md`.
+The old phase uncertainty estimates are suppressed in constrained mode; local
+rank/correlation diagnostics are not a validated experimental uncertainty.
+
 `apio-xrd` is linked into the desktop executable. APIO launches its own executable
 with `--apio-xrd-worker`, using private pipes and no extra user installation.
 The frontend never runs the scientific optimization. Stage messages begin with

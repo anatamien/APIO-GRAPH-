@@ -350,9 +350,72 @@ pub fn estimate_anchors(
     Ok(points)
 }
 
+pub(crate) struct FixedBackgroundFloor {
+    pub rwp_pct: f64,
+    pub first_degree_exceeded: usize,
+    pub first_degree_included: usize,
+}
+
+// For each observed point, every proposed nonnegative peak contribution
+// only increases a background value if it already exceeds the observation.
+pub(crate) fn fixed_floor(
+    x: &[f64],
+    observed: &[f64],
+    baseline: &[f64],
+    weights: &[f64],
+) -> Option<FixedBackgroundFloor> {
+    let edge = x.first()? + 1.;
+    let (mut forced, mut signal) = (0_f64, 0_f64);
+    let (mut first_degree_exceeded, mut first_degree_included) = (0, 0);
+    for (((&angle, &y), &b), &w) in x.iter().zip(observed).zip(baseline).zip(weights) {
+        if w <= 0. {
+            continue;
+        }
+        let root_weight = w.sqrt();
+        let overshoot = (b - y).max(0.);
+        forced = forced.hypot(root_weight * overshoot);
+        signal = signal.hypot(root_weight * y);
+        if angle < edge {
+            first_degree_included += 1;
+            first_degree_exceeded += usize::from(overshoot > 1e-12 * b.abs().max(y.abs()));
+        }
+    }
+    let lower_bound = forced / signal;
+    if !lower_bound.is_finite() || lower_bound <= 1e-12 {
+        return None;
+    }
+    Some(FixedBackgroundFloor {
+        rwp_pct: 100. * lower_bound,
+        first_degree_exceeded,
+        first_degree_included,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fixed_background_floor_ignores_masked_points_and_cannot_be_removed_by_peaks() {
+        let x = [5., 5.2, 5.6, 6., 6.4];
+        let counts: [f64; 5] = [10.; 5];
+        let baseline = [12., 1e10, 14., 7., 8.];
+        let weights = [1., 0., 4., 1., 4.];
+        let floor = fixed_floor(&x, &counts, &baseline, &weights).unwrap();
+        let wanted = 100. * (68_f64 / 1000.).sqrt();
+        assert!((floor.rwp_pct - wanted).abs() < 1e-12);
+        assert_eq!(
+            (floor.first_degree_exceeded, floor.first_degree_included),
+            (2, 2)
+        );
+        for peaks in [[0.; 5], [0., 5., 0., 3., 2.], [1., 10., 50., 4., 2.]] {
+            let mismatch = (0..5)
+                .map(|i| (counts[i] - (baseline[i] + peaks[i])).powi(2) * weights[i])
+                .sum::<f64>();
+            assert!(100. * (mismatch / 1000.).sqrt() >= wanted);
+        }
+        assert!(fixed_floor(&x, &counts, &[9.; 5], &weights).is_none());
+        assert!(fixed_floor(&x, &counts, &[10. + 2e-15; 5], &weights).is_none());
+    }
 
     // A false implementation that follows the broad peak instead of the supplied
     // baseline supports must fail this test. The expected baseline is independent.

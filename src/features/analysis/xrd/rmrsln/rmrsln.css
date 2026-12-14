@@ -1,0 +1,16 @@
+.rmrsln-import{display:grid;gap:8px;min-width:0}
+.rmrsln-report{min-width:0;font-size:inherit}
+.rmrsln-report h3{margin:8px 0;font-size:inherit}
+.rmrsln-report dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:8px 0}
+.rmrsln-report dd{margin:0;overflow-wrap:anywhere;min-width:0}
+.rmrsln-hash{font-size:.85em}
+.rmrsln-report ul{padding-inline-start:18px;margin:6px 0}
+.rmrsln-report li{overflow-wrap:anywhere;margin-block:6px}
+.rmrsln-report li p{margin:2px 0;color:var(--text-muted)}
+.rmrsln-report details{margin-block:8px}
+.rmrsln-search{display:grid;gap:4px;margin:8px 0}
+.rmrsln-properties{overflow:auto;max-height:300px}
+.rmrsln-properties table{width:100%;border-collapse:collapse;font-size:inherit}
+.rmrsln-properties td,.rmrsln-properties th{padding:5px;text-align:start;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--border)}
+.rmrsln-properties td:first-child{width:60%;word-break:break-word}
+.rmrsln-pages{display:flex;align-items:center;justify-content:center;gap:8px;margin-block:6px}

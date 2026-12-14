@@ -1,0 +1,1049 @@
+[
+  {
+    "mode": "unknown",
+    "result": {
+      "version": 1,
+      "method": "gaussian-caglioti-v1",
+      "engine_version": "apio-xrd-calibration-1",
+      "request": {
+        "version": 1,
+        "observations": [
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "angle": 15.0,
+            "value": 0.008087780843407428,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "angle": 25.0,
+            "value": 0.007652827364434678,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "angle": 35.0,
+            "value": 0.007484097467848902,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000004",
+            "angle": 40.0,
+            "value": 0.007643908531649298,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "angle": 60.0,
+            "value": 0.008450514243960035,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000006",
+            "angle": 80.0,
+            "value": 0.011315337993990343,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000007",
+            "angle": 90.0,
+            "value": 0.014045,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000008",
+            "angle": 100.0,
+            "value": 0.018193090423108998,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000009",
+            "angle": 120.0,
+            "value": 0.03535654273188011,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000010",
+            "angle": 130.0,
+            "value": 0.05409917676500144,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000011",
+            "angle": 140.0,
+            "value": 0.08997355361069084,
+            "sigma": null
+          }
+        ],
+        "squared_input": true,
+        "holdout_ids": [
+          "10000000-0000-4000-8000-000000000003",
+          "10000000-0000-4000-8000-000000000007",
+          "10000000-0000-4000-8000-000000000010"
+        ],
+        "reference": [
+          0.002,
+          0.0,
+          0.001
+        ],
+        "standard": "Hypothetical Gaussian reference",
+        "reference_source": "Independent mathematical UI fixture; not a measured instrument calibration",
+        "instrument": "Synthetic instrument",
+        "conditions": "Fixed monochromatic synthetic conditions",
+        "specimen_assumption": "specified",
+        "wavelength": 1.5406,
+        "geometry": "bragg-brentano-symmetric",
+        "tolerance": 0.05
+      },
+      "coefficients": [
+        0.012013118954512214,
+        -0.009041399452821513,
+        0.008024360652758081
+      ],
+      "covariance": [
+        [
+          6.506389934964303e-10,
+          -1.8143875055303873e-09,
+          6.961887363583799e-10
+        ],
+        [
+          -1.8143875055303869e-09,
+          5.450125491111132e-09,
+          -2.3223740024759784e-09
+        ],
+        [
+          6.961887363583798e-10,
+          -2.3223740024759784e-09,
+          1.389478897328024e-09
+        ]
+      ],
+      "covariance_model": "residual-estimate",
+      "rank": 3,
+      "condition": 11.880727880466788,
+      "range": [
+        15.0,
+        140.0
+      ],
+      "training_count": 8,
+      "holdout_count": 3,
+      "training_sse": 1.0914795455318416e-08,
+      "degrees_of_freedom": 5,
+      "rows": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "angle": 15.0,
+          "role": "training",
+          "observed_squared": 0.008087780843407428,
+          "reference_squared": 0.0010346647602419985,
+          "instrument_squared": 0.007053116083165429,
+          "predicted_squared": 0.007042253777267202,
+          "residual": 1.0862305898227259e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "angle": 25.0,
+          "role": "training",
+          "observed_squared": 0.007652827364434678,
+          "reference_squared": 0.0010982970468887338,
+          "instrument_squared": 0.006554530317545944,
+          "predicted_squared": 0.006610357709820568,
+          "residual": -5.5827392274623855e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "angle": 35.0,
+          "role": "holdout",
+          "observed_squared": 0.007484097467848902,
+          "reference_squared": 0.0011988266525371077,
+          "instrument_squared": 0.0062852708153117946,
+          "predicted_squared": 0.006367882469640225,
+          "residual": -8.261165432843064e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000004",
+          "angle": 40.0,
+          "role": "training",
+          "observed_squared": 0.007643908531649298,
+          "reference_squared": 0.0012649486628635884,
+          "instrument_squared": 0.00637895986878571,
+          "predicted_squared": 0.006324990277729941,
+          "residual": 5.396959105576863e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000005",
+          "angle": 60.0,
+          "role": "training",
+          "observed_squared": 0.008450514243960035,
+          "reference_squared": 0.0016666666666666666,
+          "instrument_squared": 0.0067838475772933685,
+          "predicted_squared": 0.00680867922965805,
+          "residual": -2.4831652364681704e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000006",
+          "angle": 80.0,
+          "role": "training",
+          "observed_squared": 0.011315337993990343,
+          "reference_squared": 0.0024081763820836943,
+          "instrument_squared": 0.008907161611906649,
+          "predicted_squared": 0.00889602090002212,
+          "residual": 1.1140711884528517e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000007",
+          "angle": 90.0,
+          "role": "holdout",
+          "observed_squared": 0.014045,
+          "reference_squared": 0.002999999999999999,
+          "instrument_squared": 0.011045000000000001,
+          "predicted_squared": 0.01099608015444878,
+          "residual": 4.891984555122075e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000008",
+          "angle": 100.0,
+          "role": "training",
+          "observed_squared": 0.018193090423108998,
+          "reference_squared": 0.0038405532509224126,
+          "instrument_squared": 0.014352537172186585,
+          "predicted_squared": 0.01431119242275738,
+          "residual": 4.134474942920491e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000009",
+          "angle": 120.0,
+          "role": "training",
+          "observed_squared": 0.03535654273188011,
+          "reference_squared": 0.006999999999999996,
+          "instrument_squared": 0.028356542731880114,
+          "predicted_squared": 0.028403554292482397,
+          "residual": -4.7011560602282926e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000010",
+          "angle": 130.0,
+          "role": "holdout",
+          "observed_squared": 0.05409917676500144,
+          "reference_squared": 0.01019781986422678,
+          "instrument_squared": 0.043901356900774666,
+          "predicted_squared": 0.043882269030656854,
+          "residual": 1.90878701178121e-05,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000011",
+          "angle": 140.0,
+          "role": "training",
+          "observed_squared": 0.08997355361069084,
+          "reference_squared": 0.016097264340826055,
+          "instrument_squared": 0.07387628926986478,
+          "predicted_squared": 0.07386593602289102,
+          "residual": 1.0353246973765495e-05,
+          "standardized": null
+        }
+      ],
+      "validation": {
+        "kind": "held-out-widths",
+        "relative_rms": 0.008011718894083822,
+        "maximum_standardized": null,
+        "within_range": true,
+        "passed": true
+      },
+      "source_sha256": "62d2907fa859368708c54535c859e9d0269c53c442c63361a1647e1e32fff8b7",
+      "notes": [
+        "Gaussian FWHM squared in degrees²; reference coefficients treated as fixed. This is a width-table model, not an experimental instrument certification or full Voigt/FPA calibration.",
+        "Uncertainties were not supplied. Covariance is conditional on equal independent squared-width errors and the fitted residual variance; zero residual does not establish zero experimental uncertainty."
+      ]
+    }
+  },
+  {
+    "mode": "exact",
+    "result": {
+      "version": 1,
+      "method": "gaussian-caglioti-v1",
+      "engine_version": "apio-xrd-calibration-1",
+      "request": {
+        "version": 1,
+        "observations": [
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "angle": 15.0,
+            "value": 0.008057780843407426,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "angle": 25.0,
+            "value": 0.007692827364434678,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "angle": 35.0,
+            "value": 0.007554097467848901,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000004",
+            "angle": 40.0,
+            "value": 0.007578908531649297,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "angle": 60.0,
+            "value": 0.008470514243960035,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000006",
+            "angle": 80.0,
+            "value": 0.011305337993990342,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000007",
+            "angle": 90.0,
+            "value": 0.013999999999999999,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000008",
+            "angle": 100.0,
+            "value": 0.018158090423109,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000009",
+            "angle": 120.0,
+            "value": 0.03541154273188008,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000010",
+            "angle": 130.0,
+            "value": 0.05408417676500144,
+            "sigma": null
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000011",
+            "angle": 140.0,
+            "value": 0.08995355361069077,
+            "sigma": null
+          }
+        ],
+        "squared_input": true,
+        "holdout_ids": [
+          "10000000-0000-4000-8000-000000000003",
+          "10000000-0000-4000-8000-000000000007",
+          "10000000-0000-4000-8000-000000000010"
+        ],
+        "reference": [
+          0.002,
+          0.0,
+          0.001
+        ],
+        "standard": "Hypothetical Gaussian reference",
+        "reference_source": "Independent mathematical UI fixture; not a measured instrument calibration",
+        "instrument": "Synthetic instrument",
+        "conditions": "Fixed monochromatic synthetic conditions",
+        "specimen_assumption": "specified",
+        "wavelength": 1.5406,
+        "geometry": "bragg-brentano-symmetric",
+        "tolerance": 0.05
+      },
+      "coefficients": [
+        0.011999999999999992,
+        -0.008999999999999987,
+        0.008000000000000004
+      ],
+      "covariance": null,
+      "covariance_model": "residual-estimate",
+      "rank": 3,
+      "condition": 11.880727880466788,
+      "range": [
+        15.0,
+        140.0
+      ],
+      "training_count": 8,
+      "holdout_count": 3,
+      "training_sse": 5.206029380921747e-34,
+      "degrees_of_freedom": 5,
+      "rows": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "angle": 15.0,
+          "role": "training",
+          "observed_squared": 0.008057780843407426,
+          "reference_squared": 0.0010346647602419985,
+          "instrument_squared": 0.007023116083165427,
+          "predicted_squared": 0.007023116083165434,
+          "residual": -6.938893903907228e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "angle": 25.0,
+          "role": "training",
+          "observed_squared": 0.007692827364434678,
+          "reference_squared": 0.0010982970468887338,
+          "instrument_squared": 0.006594530317545944,
+          "predicted_squared": 0.006594530317545951,
+          "residual": -6.938893903907228e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "angle": 35.0,
+          "role": "holdout",
+          "observed_squared": 0.007554097467848901,
+          "reference_squared": 0.0011988266525371077,
+          "instrument_squared": 0.0063552708153117934,
+          "predicted_squared": 0.006355270815311801,
+          "residual": -7.806255641895632e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000004",
+          "angle": 40.0,
+          "role": "training",
+          "observed_squared": 0.007578908531649297,
+          "reference_squared": 0.0012649486628635884,
+          "instrument_squared": 0.006313959868785709,
+          "predicted_squared": 0.006313959868785716,
+          "residual": -6.938893903907228e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000005",
+          "angle": 60.0,
+          "role": "training",
+          "observed_squared": 0.008470514243960035,
+          "reference_squared": 0.0016666666666666666,
+          "instrument_squared": 0.006803847577293368,
+          "predicted_squared": 0.006803847577293376,
+          "residual": -8.673617379884035e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000006",
+          "angle": 80.0,
+          "role": "training",
+          "observed_squared": 0.011305337993990342,
+          "reference_squared": 0.0024081763820836943,
+          "instrument_squared": 0.008897161611906648,
+          "predicted_squared": 0.008897161611906654,
+          "residual": -6.938893903907228e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000007",
+          "angle": 90.0,
+          "role": "holdout",
+          "observed_squared": 0.013999999999999999,
+          "reference_squared": 0.002999999999999999,
+          "instrument_squared": 0.011,
+          "predicted_squared": 0.011000000000000006,
+          "residual": -6.938893903907228e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000008",
+          "angle": 100.0,
+          "role": "training",
+          "observed_squared": 0.018158090423109,
+          "reference_squared": 0.0038405532509224126,
+          "instrument_squared": 0.014317537172186588,
+          "predicted_squared": 0.014317537172186591,
+          "residual": -3.469446951953614e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000009",
+          "angle": 120.0,
+          "role": "training",
+          "observed_squared": 0.03541154273188008,
+          "reference_squared": 0.006999999999999996,
+          "instrument_squared": 0.028411542731880086,
+          "predicted_squared": 0.028411542731880093,
+          "residual": -6.938893903907228e-18,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000010",
+          "angle": 130.0,
+          "role": "holdout",
+          "observed_squared": 0.05408417676500144,
+          "reference_squared": 0.01019781986422678,
+          "instrument_squared": 0.043886356900774665,
+          "predicted_squared": 0.04388635690077464,
+          "residual": 2.7755575615628914e-17,
+          "standardized": null
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000011",
+          "angle": 140.0,
+          "role": "training",
+          "observed_squared": 0.08995355361069077,
+          "reference_squared": 0.016097264340826055,
+          "instrument_squared": 0.0738562892698647,
+          "predicted_squared": 0.07385628926986472,
+          "residual": -1.3877787807814457e-17,
+          "standardized": null
+        }
+      ],
+      "validation": {
+        "kind": "held-out-widths",
+        "relative_rms": 8.768604530197489e-16,
+        "maximum_standardized": null,
+        "within_range": true,
+        "passed": true
+      },
+      "source_sha256": "07c6e7ac2937d3141aab7931ef4d7c46d5b030682af8fdbe469694644c6334d5",
+      "notes": [
+        "Gaussian FWHM squared in degrees²; reference coefficients treated as fixed. This is a width-table model, not an experimental instrument certification or full Voigt/FPA calibration.",
+        "Uncertainties were not supplied. Covariance is conditional on equal independent squared-width errors and the fitted residual variance; zero residual does not establish zero experimental uncertainty."
+      ]
+    }
+  },
+  {
+    "mode": "fwhm",
+    "result": {
+      "version": 1,
+      "method": "gaussian-caglioti-v1",
+      "engine_version": "apio-xrd-calibration-1",
+      "request": {
+        "version": 1,
+        "observations": [
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "angle": 15.0,
+            "value": 0.08993209017590678,
+            "sigma": 0.0002779875342728064
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "angle": 25.0,
+            "value": 0.08748043989621153,
+            "sigma": 0.0002857781697218313
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "angle": 35.0,
+            "value": 0.08651067834579095,
+            "sigma": 0.0002889816665183546
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000004",
+            "angle": 40.0,
+            "value": 0.08742944888107952,
+            "sigma": 0.0002859448426125241
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "angle": 60.0,
+            "value": 0.09192667863009103,
+            "sigma": 0.00027195587148970017
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000006",
+            "angle": 80.0,
+            "value": 0.10637357751805823,
+            "sigma": 0.0002350207690980022
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000007",
+            "angle": 90.0,
+            "value": 0.11851160280748886,
+            "sigma": 0.00021094980919809337
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000008",
+            "angle": 100.0,
+            "value": 0.1348817646055574,
+            "sigma": 0.0001853475158269834
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000009",
+            "angle": 120.0,
+            "value": 0.18803335537047705,
+            "sigma": 0.00013295513421405036
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000010",
+            "angle": 130.0,
+            "value": 0.23259229730367564,
+            "sigma": 0.00010748421289016146
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000011",
+            "angle": 140.0,
+            "value": 0.29995591944599265,
+            "sigma": 8.334557973109537e-05
+          }
+        ],
+        "squared_input": false,
+        "holdout_ids": [
+          "10000000-0000-4000-8000-000000000003",
+          "10000000-0000-4000-8000-000000000007",
+          "10000000-0000-4000-8000-000000000010"
+        ],
+        "reference": [
+          0.002,
+          0.0,
+          0.001
+        ],
+        "standard": "Hypothetical Gaussian reference",
+        "reference_source": "Independent mathematical UI fixture; not a measured instrument calibration",
+        "instrument": "Synthetic instrument",
+        "conditions": "Fixed monochromatic synthetic conditions",
+        "specimen_assumption": "specified",
+        "wavelength": 1.5406,
+        "geometry": "bragg-brentano-symmetric",
+        "tolerance": 0.05
+      },
+      "coefficients": [
+        0.012013118954512209,
+        -0.009041399452821503,
+        0.008024360652758073
+      ],
+      "covariance": [
+        [
+          7.451342035679144e-10,
+          -2.077899115194019e-09,
+          7.972993392413386e-10
+        ],
+        [
+          -2.0778991151940184e-09,
+          6.241671584023438e-09,
+          -2.6596627623291365e-09
+        ],
+        [
+          7.972993392413383e-10,
+          -2.659662762329137e-09,
+          1.59127913003053e-09
+        ]
+      ],
+      "covariance_model": "delta-method",
+      "rank": 3,
+      "condition": 11.880727880466782,
+      "range": [
+        15.0,
+        140.0
+      ],
+      "training_count": 8,
+      "holdout_count": 3,
+      "training_sse": 4.365918182127122,
+      "degrees_of_freedom": 5,
+      "rows": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "angle": 15.0,
+          "role": "training",
+          "observed_squared": 0.008087780843407428,
+          "reference_squared": 0.0010346647602419985,
+          "instrument_squared": 0.007053116083165429,
+          "predicted_squared": 0.007042253777267195,
+          "residual": 1.0862305898234198e-05,
+          "standardized": 0.18314816908866058
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "angle": 25.0,
+          "role": "training",
+          "observed_squared": 0.007652827364434678,
+          "reference_squared": 0.0010982970468887338,
+          "instrument_squared": 0.006554530317545944,
+          "predicted_squared": 0.006610357709820561,
+          "residual": -5.5827392274616916e-05,
+          "standardized": -0.9787243944516267
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "angle": 35.0,
+          "role": "holdout",
+          "observed_squared": 0.007484097467848902,
+          "reference_squared": 0.0011988266525371077,
+          "instrument_squared": 0.0062852708153117946,
+          "predicted_squared": 0.006367882469640219,
+          "residual": -8.261165432842457e-05,
+          "standardized": -1.4909244977827267
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000004",
+          "angle": 40.0,
+          "role": "training",
+          "observed_squared": 0.007643908531649297,
+          "reference_squared": 0.0012649486628635884,
+          "instrument_squared": 0.006378959868785708,
+          "predicted_squared": 0.006324990277729936,
+          "residual": 5.39695910557721e-05,
+          "standardized": 0.9843606609138275
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000005",
+          "angle": 60.0,
+          "role": "training",
+          "observed_squared": 0.008450514243960035,
+          "reference_squared": 0.0016666666666666666,
+          "instrument_squared": 0.0067838475772933685,
+          "predicted_squared": 0.006808679229658046,
+          "residual": -2.4831652364677367e-05,
+          "standardized": -0.45990344665111504
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000006",
+          "angle": 80.0,
+          "role": "training",
+          "observed_squared": 0.011315337993990343,
+          "reference_squared": 0.0024081763820836943,
+          "instrument_squared": 0.008907161611906649,
+          "predicted_squared": 0.008896020900022117,
+          "residual": 1.1140711884531987e-05,
+          "standardized": 0.20141615544099878
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000007",
+          "angle": 90.0,
+          "role": "holdout",
+          "observed_squared": 0.014045000000000002,
+          "reference_squared": 0.002999999999999999,
+          "instrument_squared": 0.011045000000000003,
+          "predicted_squared": 0.010996080154448777,
+          "residual": 4.891984555122596e-05,
+          "standardized": 0.8651187740196372
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000008",
+          "angle": 100.0,
+          "role": "training",
+          "observed_squared": 0.018193090423108998,
+          "reference_squared": 0.0038405532509224126,
+          "instrument_squared": 0.014352537172186585,
+          "predicted_squared": 0.014311192422757378,
+          "residual": 4.134474942920664e-05,
+          "standardized": 0.7142737716512337
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000009",
+          "angle": 120.0,
+          "role": "training",
+          "observed_squared": 0.03535654273188011,
+          "reference_squared": 0.006999999999999996,
+          "instrument_squared": 0.028356542731880114,
+          "predicted_squared": 0.02840355429248239,
+          "residual": -4.701156060227599e-05,
+          "standardized": -0.7947772776514325
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000010",
+          "angle": 130.0,
+          "role": "holdout",
+          "observed_squared": 0.05409917676500144,
+          "reference_squared": 0.01019781986422678,
+          "instrument_squared": 0.043901356900774666,
+          "predicted_squared": 0.04388226903065685,
+          "residual": 1.908787011781904e-05,
+          "standardized": 0.32284238353475475
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000011",
+          "angle": 140.0,
+          "role": "training",
+          "observed_squared": 0.08997355361069083,
+          "reference_squared": 0.016097264340826055,
+          "instrument_squared": 0.07387628926986478,
+          "predicted_squared": 0.073865936022891,
+          "residual": 1.0353246973779373e-05,
+          "standardized": 0.14792158058142968
+        }
+      ],
+      "validation": {
+        "kind": "held-out-widths",
+        "relative_rms": 0.008011718894083383,
+        "maximum_standardized": 1.4909244977827267,
+        "within_range": true,
+        "passed": true
+      },
+      "source_sha256": "19faa8193d04fd29b953f4fc923d9edbc53cdd7a23b96fb647cb68b61c03e787",
+      "notes": [
+        "Gaussian FWHM squared in degrees²; reference coefficients treated as fixed. This is a width-table model, not an experimental instrument certification or full Voigt/FPA calibration.",
+        "FWHM uncertainty uses the first-order delta transform sigma(H²)=2H sigma(H)."
+      ]
+    }
+  },
+  {
+    "mode": "coefficient-update",
+    "result": {
+      "version": 1,
+      "method": "gaussian-caglioti-v1",
+      "engine_version": "apio-xrd-calibration-1",
+      "request": {
+        "version": 1,
+        "observations": [
+          {
+            "id": "10000000-0000-4000-8000-000000000001",
+            "angle": 15.0,
+            "value": 0.009498404060040514,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000002",
+            "angle": 25.0,
+            "value": 0.008963733427943866,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000003",
+            "angle": 35.0,
+            "value": 0.00874115163091126,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000004",
+            "angle": 40.0,
+            "value": 0.00891970050540644,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000005",
+            "angle": 60.0,
+            "value": 0.009807283759418708,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000006",
+            "angle": 80.0,
+            "value": 0.013096770316371673,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000007",
+            "angle": 90.0,
+            "value": 0.016253999999999998,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000008",
+            "angle": 100.0,
+            "value": 0.02106359785754631,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000009",
+            "angle": 120.0,
+            "value": 0.04102785127825613,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000010",
+            "angle": 130.0,
+            "value": 0.06287944814515638,
+            "sigma": 6e-05
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000011",
+            "angle": 140.0,
+            "value": 0.10474881146466378,
+            "sigma": 6e-05
+          }
+        ],
+        "squared_input": true,
+        "holdout_ids": [
+          "10000000-0000-4000-8000-000000000003",
+          "10000000-0000-4000-8000-000000000007",
+          "10000000-0000-4000-8000-000000000010"
+        ],
+        "reference": [
+          0.002,
+          0.0,
+          0.001
+        ],
+        "standard": "Hypothetical Gaussian reference",
+        "reference_source": "Independent mathematical UI fixture; not a measured instrument calibration",
+        "instrument": "Synthetic instrument",
+        "conditions": "Fixed monochromatic synthetic conditions",
+        "specimen_assumption": "specified",
+        "wavelength": 1.5406,
+        "geometry": "bragg-brentano-symmetric",
+        "tolerance": 0.05
+      },
+      "coefficients": [
+        0.01441574274541465,
+        -0.01084967934338581,
+        0.009629232783309696
+      ],
+      "covariance": [
+        [
+          1.0729932531377968e-09,
+          -2.9921747258793884e-09,
+          1.148111048507529e-09
+        ],
+        [
+          -2.9921747258793876e-09,
+          8.988007080993755e-09,
+          -3.829914377753963e-09
+        ],
+        [
+          1.1481110485075288e-09,
+          -3.829914377753963e-09,
+          2.291441947243967e-09
+        ]
+      ],
+      "covariance_model": "known-sigma-linear",
+      "rank": 3,
+      "condition": 11.880727880466788,
+      "range": [
+        15.0,
+        140.0
+      ],
+      "training_count": 8,
+      "holdout_count": 3,
+      "training_sse": 4.3659181821273005,
+      "degrees_of_freedom": 5,
+      "rows": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "angle": 15.0,
+          "role": "training",
+          "observed_squared": 0.009498404060040514,
+          "reference_squared": 0.0010346647602419985,
+          "instrument_squared": 0.008463739299798516,
+          "predicted_squared": 0.008450704532720642,
+          "residual": 1.3034767077873752e-05,
+          "standardized": 0.18314816908855816
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "angle": 25.0,
+          "role": "training",
+          "observed_squared": 0.008963733427943866,
+          "reference_squared": 0.0010982970468887338,
+          "instrument_squared": 0.007865436381055132,
+          "predicted_squared": 0.00793242925178468,
+          "residual": -6.699287072954759e-05,
+          "standardized": -0.978724394451733
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000003",
+          "angle": 35.0,
+          "role": "holdout",
+          "observed_squared": 0.00874115163091126,
+          "reference_squared": 0.0011988266525371077,
+          "instrument_squared": 0.007542324978374152,
+          "predicted_squared": 0.00764145896356827,
+          "residual": -9.913398519411764e-05,
+          "standardized": -1.4909244977828493
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000004",
+          "angle": 40.0,
+          "role": "training",
+          "observed_squared": 0.00891970050540644,
+          "reference_squared": 0.0012649486628635884,
+          "instrument_squared": 0.007654751842542851,
+          "predicted_squared": 0.00758998833327593,
+          "residual": 6.476350926692097e-05,
+          "standardized": 0.9843606609137432
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000005",
+          "angle": 60.0,
+          "role": "training",
+          "observed_squared": 0.009807283759418708,
+          "reference_squared": 0.0016666666666666666,
+          "instrument_squared": 0.008140617092752041,
+          "predicted_squared": 0.00817041507558966,
+          "residual": -2.9797982837618392e-05,
+          "standardized": -0.4599034466512009
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000006",
+          "angle": 80.0,
+          "role": "training",
+          "observed_squared": 0.013096770316371673,
+          "reference_squared": 0.0024081763820836943,
+          "instrument_squared": 0.010688593934287978,
+          "predicted_squared": 0.010675225080026544,
+          "residual": 1.3368854261433874e-05,
+          "standardized": 0.2014161554409309
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000007",
+          "angle": 90.0,
+          "role": "holdout",
+          "observed_squared": 0.016253999999999998,
+          "reference_squared": 0.002999999999999999,
+          "instrument_squared": 0.013253999999999998,
+          "predicted_squared": 0.013195296185338535,
+          "residual": 5.8703814661463516e-05,
+          "standardized": 0.8651187740195251
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000008",
+          "angle": 100.0,
+          "role": "training",
+          "observed_squared": 0.02106359785754631,
+          "reference_squared": 0.0038405532509224126,
+          "instrument_squared": 0.0172230446066239,
+          "predicted_squared": 0.01717343090730885,
+          "residual": 4.9613699315050747e-05,
+          "standardized": 0.714273771651274
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000009",
+          "angle": 120.0,
+          "role": "training",
+          "observed_squared": 0.04102785127825613,
+          "reference_squared": 0.006999999999999996,
+          "instrument_squared": 0.03402785127825614,
+          "predicted_squared": 0.03408426515097887,
+          "residual": -5.641387272273257e-05,
+          "standardized": -0.7947772776514526
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000010",
+          "angle": 130.0,
+          "role": "holdout",
+          "observed_squared": 0.06287944814515638,
+          "reference_squared": 0.01019781986422678,
+          "instrument_squared": 0.05268162828092959,
+          "predicted_squared": 0.052658722836788206,
+          "residual": 2.290544414138701e-05,
+          "standardized": 0.3228423835348139
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000011",
+          "angle": 140.0,
+          "role": "training",
+          "observed_squared": 0.10474881146466378,
+          "reference_squared": 0.016097264340826055,
+          "instrument_squared": 0.08865154712383772,
+          "predicted_squared": 0.08863912322746918,
+          "residual": 1.2423896368532472e-05,
+          "standardized": 0.1479215805813969
+        }
+      ],
+      "validation": {
+        "kind": "held-out-widths",
+        "relative_rms": 0.00801171889408387,
+        "maximum_standardized": 1.4909244977828493,
+        "within_range": true,
+        "passed": true
+      },
+      "source_sha256": "436c0fa7ea1f791857b8bcf811e1846f8eac154356e5e8977552481370549092",
+      "notes": [
+        "Gaussian FWHM squared in degrees²; reference coefficients treated as fixed. This is a width-table model, not an experimental instrument certification or full Voigt/FPA calibration."
+      ]
+    }
+  }
+]

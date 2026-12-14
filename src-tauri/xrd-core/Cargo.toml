@@ -8,9 +8,11 @@ description = "APIO GRAPH full-profile diffraction calculations"
 
 [dependencies]
 anyhow = "1"
+errorfunctions = "=0.2.0"
 cifmi = "0.1"
 nalgebra = "0.33"
 roxmltree = "0.20"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "=0.10.9"
 zip = { version = "2.4", default-features = false, features = ["deflate"] }

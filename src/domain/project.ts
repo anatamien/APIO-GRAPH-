@@ -1,3 +1,6 @@
+import {validateRmrslnImports} from '../features/analysis/xrd/rmrsln/validation';
+import {validateBroadeningCalculation} from '../features/analysis/xrd/broadening/operations';
+import {validateCalibrationCalculation} from '../features/analysis/xrd/calibration/validation';
 import {histogramEdges} from './math/histogram';
 import {validateXrdCalculation} from './xrdValidation';
 import {migrateSheetViewport} from './sheetViewport';
@@ -52,13 +55,24 @@ function validateDocument(input: unknown,previous?:ProjectDocument): Validation 
   }
   if(!(p.viewport.xMin<p.viewport.xMax&&p.viewport.yMin<p.viewport.yMax))errors.push('/viewport: INVALID_RANGE');
   const anchor=(a:Anchor,path:string)=>{if(a.mode==='point'){const points=ds.get(a.datasetId)?.points;if(!points||!pointIndex(points).has(a.pointId))warnings.push(`${path}: MISSING_POINT`)}};
-  for(const o of p.objects){if(o.type==='table'){if(!/^1\.[2345]\./.test(p.schemaVersion))errors.push('TABLE_NEWER_SCHEMA');if(o.table)errors.push(...validateTable(o.table))}const count=['text','line','marker','table'].includes(o.type)?1:2;if(o.anchors.length!==count)errors.push(`/objects/${o.id}/anchors: INVALID_COUNT`);if(o.type==='line'&&(!Number.isFinite(o.geometry.directionX)||!Number.isFinite(o.geometry.directionY)||Math.hypot(o.geometry.directionX??0,o.geometry.directionY??0)===0))errors.push(`/objects/${o.id}/geometry: INVALID_DIRECTION`);o.anchors.forEach((a,i)=>anchor(a,`/objects/${o.id}/anchors/${i}`))}
+  for(const o of p.objects){if(o.type==='table'){if(Number(p.schemaVersion.split('.')[1])<2)errors.push('TABLE_NEWER_SCHEMA');if(o.table)errors.push(...validateTable(o.table))}const count=['text','line','marker','table'].includes(o.type)?1:2;if(o.anchors.length!==count)errors.push(`/objects/${o.id}/anchors: INVALID_COUNT`);if(o.type==='line'&&(!Number.isFinite(o.geometry.directionX)||!Number.isFinite(o.geometry.directionY)||Math.hypot(o.geometry.directionX??0,o.geometry.directionY??0)===0))errors.push(`/objects/${o.id}/geometry: INVALID_DIRECTION`);o.anchors.forEach((a,i)=>anchor(a,`/objects/${o.id}/anchors/${i}`))}
   anchor(p.legend.anchor,'/legend/anchor');
   const visited=new Set<string>(),active=new Set<string>();
   const visit=(did:string)=>{if(active.has(did)){errors.push(`/datasets/${did}: CYCLIC_CALCULATION`);return}if(visited.has(did))return;visited.add(did);active.add(did);const d=ds.get(did),c=d?.source.calculationId?cs.get(d.source.calculationId):undefined;if(c)for(const source of c.sourceDatasetIds)visit(source);active.delete(did)};
   const results=new Set<string>();
   for(const c of p.calculations){
-    errors.push(...validateXrdCalculation(c,cs,ds));
+    if(c.kind==='xrd-fit'){
+      const settings=c.parameters.settings as {decomposition?:{solver?:unknown};radiation_lines?:unknown}|undefined;
+      const minor=Number(p.schemaVersion.split('.')[1]);
+      if(settings?.decomposition!==undefined&&minor<12)errors.push('XRD_DECOMPOSITION_SCHEMA');
+      if(settings?.radiation_lines!==undefined&&minor<13)errors.push('XRD_RADIATION_LINES_SCHEMA');
+      const solver=settings?.decomposition?.solver;
+      if((solver==='large-fixed-v1'||c.algorithmVersion===9)&&minor<14)errors.push('XRD_PAWLEY_LONG_SCHEMA');
+      if((solver==='large-fixed-le-bail-v1'||c.algorithmVersion===10)&&minor<15)errors.push('XRD_LE_BAIL_LONG_SCHEMA');
+    }
+    if(c.kind==='xrd-broadening'&&Number(p.schemaVersion.split('.')[1])<16)errors.push('XRD_BROADENING_SCHEMA');
+    errors.push(...validateBroadeningCalculation(c,cs,ds,previous?.calculations.find(v=>v.id===c.id)));
+    errors.push(...validateXrdCalculation(c,cs,ds,previous),...validateCalibrationCalculation(c,ds,previous));
     if(c.kind==='histogram'){
       const d=ds.get(c.resultDatasetId??'');if(!d)errors.push(`/calculations/${c.id}: HISTOGRAM_RESULT_MISSING`);
       if(c.status==='valid')try{const edges=histogramEdges(Number(c.summary.binMin),Number(c.summary.binMax),Number(c.summary.bins)),n=c.summary.n;if(typeof n!=='number'||!Number.isInteger(n)||n<1||!['x','y'].includes(String(c.summary.field))||!['count','probability','density'].includes(String(c.summary.normalization))||!d||d.points.length!==edges.length-1||d.points.some((v,i)=>v.y<0||v.x!==edges[i]/2+edges[i+1]/2))throw 0}catch{errors.push(`/calculations/${c.id}: INVALID_HISTOGRAM_RESULT`)}
@@ -101,7 +115,9 @@ function validateDocument(input: unknown,previous?:ProjectDocument): Validation 
     finite(x,`${path}/${k}`,depth+1,old);
    }
   };
-  finite(p.extensions,'/extensions',1,previous?.extensions);for(const c of p.calculations){const old=previous?.calculations.find(before=>before.id===c.id);finite(c.parameters,`/calculations/${c.id}/parameters`,3,old?.parameters);finite(c.summary,`/calculations/${c.id}/summary`,3,old?.summary)}
+  finite(p.extensions,'/extensions',1,previous?.extensions);for(const c of p.calculations){
+    const old=previous?.calculations.find(before=>before.id===c.id);finite(c.parameters,`/calculations/${c.id}/parameters`,3,old?.parameters);finite(c.summary,`/calculations/${c.id}/summary`,3,old?.summary)}
+  errors.push(...validateRmrslnImports(p,previous));
   errors.push(...validateAreas(p));
   if(!errors.length)validatedProjects.add(p);else validatedProjects.delete(p);return {errors,warnings};
 }

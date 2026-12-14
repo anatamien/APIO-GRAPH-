@@ -25,7 +25,7 @@ export class AnalysisWorkerClient {
   run(request: AnalysisRequest): Promise<WorkerSuccess> {
     this.cancel();
     const requestId = ++this.generation;
-    if(request.type==='recompute'&&!request.exact&&request.project.calculations.some(c=>c.kind==='xrd-fit')){
+    if(request.type==='recompute'&&!request.exact&&request.project.calculations.some(c=>c.kind==='xrd-fit'||c.kind==='xrd-calibration'||c.kind==='xrd-broadening')){
       const controller=new AbortController();this.nativeCancel=()=>controller.abort();
       return import('./xrd/recompute').then(({recomputeWithXrd})=>recomputeWithXrd(request.project,request.targets,controller.signal,this.factory)).then(patches=>{if(controller.signal.aborted)throw new DOMException('Cancelled','AbortError');return {requestId,type:'recompute' as const,project:applyCalculationPatches(request.project,request.project,patches),patches}}).finally(()=>{if(this.generation===requestId)this.nativeCancel=undefined});
     }

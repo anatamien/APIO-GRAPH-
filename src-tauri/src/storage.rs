@@ -47,6 +47,124 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     atomic_write_using(path, |file| file.write_all(bytes))
 }
 
+/// Publish an already verified CIF under a new name. Never pass the leaf
+/// through canonical_destination: following an existing symlink is forbidden.
+pub fn atomic_write_new_cif(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    if bytes.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "FILE_EMPTY_CIF",
+        ));
+    }
+    atomic_write_new_cif_using(path, |file| file.write_all(bytes))
+}
+
+fn new_cif_target(path: &Path) -> io::Result<PathBuf> {
+    let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "FILE_INVALID_CIF_PATH");
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(invalid)?;
+    // Reject Win32 aliases, alternate data streams and device names, even
+    // with an additional extension. A trailing separator or /. is not a leaf.
+    let device = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
+    let port = device
+        .strip_prefix("COM")
+        .or_else(|| device.strip_prefix("LPT"));
+    if !path.is_absolute()
+        || !path
+            .as_os_str()
+            .as_encoded_bytes()
+            .ends_with(name.as_bytes())
+        || path
+            .extension()
+            .is_none_or(|e| !e.eq_ignore_ascii_case("cif"))
+        || path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        || name
+            .chars()
+            .any(|c| c.is_control() || r#"<>:"/\|?*"#.contains(c))
+        || matches!(
+            device.as_str(),
+            "AUX" | "CON" | "CONIN$" | "CONOUT$" | "NUL" | "PRN"
+        )
+        || port.is_some_and(|s| {
+            matches!(
+                s,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+    {
+        return Err(invalid());
+    }
+    #[cfg(windows)]
+    if let Some(std::path::Component::Prefix(p)) = path.components().next() {
+        use std::path::Prefix;
+        if matches!(p.kind(), Prefix::DeviceNS(_) | Prefix::Verbatim(_)) {
+            return Err(invalid());
+        }
+    }
+    let parent = path.parent().ok_or_else(invalid)?;
+    if !parent.is_dir() {
+        return Err(invalid());
+    }
+    Ok(parent.canonicalize()?.join(name))
+}
+
+fn atomic_write_new_cif_using(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
+    let path = new_cif_target(path)?;
+    let parent = path.parent().expect("absolute path with file name");
+    let conflict = || io::Error::new(io::ErrorKind::AlreadyExists, "FILE_ALREADY_EXISTS");
+    // Early diagnostics only. A competing writer can still appear after this.
+    match fs::symlink_metadata(&path) {
+        Ok(_) => return Err(conflict()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".apio-cif-").rand_bytes(16);
+    #[cfg(windows)]
+    let mut stage = {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
+
+        // Lock the staging name against writes/renames until publication.
+        // The kernel removes only this name when the handle closes; do not
+        // then let a second path-based cleanup delete a reused filename.
+        builder.disable_cleanup(true).make_in(parent, |tmp| {
+            fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .share_mode(0)
+                .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+                .open(tmp)
+        })?
+    };
+    #[cfg(not(windows))]
+    let mut stage = builder.tempfile_in(parent)?;
+    write(stage.as_file_mut())?;
+    stage.as_file_mut().flush()?;
+    stage.as_file().sync_all()?;
+    // The link creation itself is the atomic create-if-absent operation.
+    // No copy, ordinary rename, or replacement fallback on unsupported FS.
+    fs::hard_link(stage.path(), &path).map_err(|e| {
+        if e.kind() == io::ErrorKind::AlreadyExists {
+            conflict()
+        } else {
+            e
+        }
+    })
+}
+
 fn atomic_write_using(
     path: &Path,
     write: impl FnOnce(&mut File) -> io::Result<()>,
@@ -167,6 +285,175 @@ pub fn read_recovery_at(directory: &Path) -> Result<Option<Recovery>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn exists_error(error: io::Error) {
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(file_error(error), "FILE_ALREADY_EXISTS");
+    }
+
+    #[test]
+    fn new_cif_never_replaces_an_existing_file_or_hard_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("original.cif");
+        let alias = dir.path().join("copy.CIF");
+        fs::write(&original, b"original").unwrap();
+        fs::hard_link(&original, &alias).unwrap();
+        for path in [&original, &alias] {
+            exists_error(atomic_write_new_cif(path, b"other").unwrap_err());
+            assert_eq!(fs::read(path).unwrap(), b"original");
+        }
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn new_cif_target_created_while_staging_wins_without_clobber() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("raced.cif");
+        let error = atomic_write_new_cif_using(&path, |stage| {
+            stage.write_all(b"generated")?;
+            fs::write(&path, b"concurrent creator")
+        })
+        .unwrap_err();
+        exists_error(error);
+        assert_eq!(fs::read(path).unwrap(), b"concurrent creator");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn new_cif_only_one_writer_publishes_all_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Модель.CiF");
+        let start = std::sync::Barrier::new(4);
+        let write = |v| {
+            start.wait();
+            (v, atomic_write_new_cif(&path, &vec![v; 65536]))
+        };
+        let winners: Vec<_> = std::thread::scope(|s| {
+            let writers: Vec<_> = (1..=4).map(|v| s.spawn(move || write(v))).collect();
+            writers
+                .into_iter()
+                .filter_map(|thread| {
+                    let (v, result) = thread.join().unwrap();
+                    match result {
+                        Ok(()) => Some(v),
+                        Err(error) => {
+                            exists_error(error);
+                            None
+                        }
+                    }
+                })
+                .collect()
+        });
+        assert_eq!(winners.len(), 1);
+        assert_eq!(fs::read(path).unwrap(), vec![winners[0]; 65536]);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn new_cif_never_exposes_partial_output_and_cleans_failed_staging() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("assembled.cif");
+        let error = atomic_write_new_cif_using(&path, |stage| {
+            stage.write_all(b"partial")?;
+            assert!(!path.try_exists()?);
+            assert_eq!(fs::read_dir(dir.path())?.count(), 1);
+            Err(io::ErrorKind::StorageFull.into())
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+        atomic_write_new_cif_using(&path, |stage| {
+            stage.write_all(b"data_test\r\n")?;
+            assert!(!path.try_exists()?);
+            stage.write_all(b"_cell_length_a 8\r\n")
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read(path).unwrap(),
+            b"data_test\r\n_cell_length_a 8\r\n"
+        );
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn new_cif_requires_a_real_new_cif_leaf_in_an_existing_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let child = dir.path().join("folder.cif");
+        fs::create_dir(&child).unwrap();
+        exists_error(atomic_write_new_cif(&child, b"x").unwrap_err());
+        let target = dir.path().join("model.cif");
+        assert!(atomic_write_new_cif(&target, b"").is_err());
+        assert!(atomic_write_new_cif(Path::new("relative.cif"), b"x").is_err());
+        for name in [
+            "wrong.aph",
+            "empty",
+            ".cif",
+            "part.cif.",
+            "part.cif ",
+            "base.cif:alt.cif",
+            "absent/model.cif",
+            "model.cif/",
+            "model.cif/.",
+            "NUL.cif",
+            "con .old.cif",
+            "cOm1.cif",
+            "LPT².cif",
+            "PRN.backup.cif",
+        ] {
+            let e = atomic_write_new_cif(&dir.path().join(name), b"x").unwrap_err();
+            assert_eq!(file_error(e), "FILE_INVALID_CIF_PATH", "{name}");
+        }
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn new_cif_refuses_case_alias_and_locks_staging_against_replacement() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.cif");
+        atomic_write_new_cif_using(&path, |stage| {
+            stage.write_all(b"original")?;
+            let temp = fs::read_dir(dir.path())?.next().unwrap()?.path();
+            assert!(fs::rename(&temp, dir.path().join("swapped")).is_err());
+            assert!(fs::write(&temp, b"changed").is_err());
+            Ok(())
+        })
+        .unwrap();
+        let alias = dir.path().join("TEST.CIF");
+        if alias.try_exists().unwrap() {
+            exists_error(atomic_write_new_cif(&alias, b"replacement").unwrap_err());
+        }
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn new_cif_rejects_symbolic_links_even_if_dangling() {
+        #[cfg(unix)]
+        use std::os::unix::fs::symlink;
+        #[cfg(windows)]
+        use std::os::windows::fs::symlink_file as symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("link.cif");
+        let source = dir.path().join("source.cif");
+        let result = symlink(&source, &path);
+        #[cfg(windows)]
+        if result
+            .as_ref()
+            .is_err_and(|e| e.raw_os_error() == Some(1314))
+        {
+            eprintln!("Windows symlink fixture unavailable (ERROR_PRIVILEGE_NOT_HELD)");
+            return;
+        }
+        result.unwrap();
+        exists_error(atomic_write_new_cif(&path, b"new").unwrap_err());
+        assert!(!source.try_exists().unwrap());
+        fs::write(&source, b"original").unwrap();
+        exists_error(atomic_write_new_cif(&path, b"new").unwrap_err());
+        assert!(fs::symlink_metadata(path).unwrap().is_symlink());
+        assert_eq!(fs::read(source).unwrap(), b"original");
+    }
 
     #[test]
     fn replacement_and_creation_are_complete() {

@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.13.schema.json",
+  "title": "APIO GRAPH project 1.13",
+  "description": "APH 1.12 data model with optional explicit radiation lines for Pawley and Le Bail decomposition.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/format"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.13\\.[0-9]+$"
+    },
+    "createdWith": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/createdWith"
+    },
+    "project": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/project"
+    },
+    "page": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/page"
+    },
+    "axes": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/axes"
+    },
+    "datasets": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/datasets"
+    },
+    "series": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/series"
+    },
+    "objects": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/objects"
+    },
+    "calculations": {
+      "type": "array",
+      "items": {
+        "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation",
+        "type": "object",
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "xrd-fit"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "then": {
+          "properties": {
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "settings": {
+                  "$ref": "#/$defs/spectralSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "maxItems": 10000
+    },
+    "legend": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/legend"
+    },
+    "viewport": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/viewport"
+    },
+    "editor": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/editor"
+    },
+    "extensions": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/extensions"
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "createdWith",
+    "project",
+    "page",
+    "axes",
+    "datasets",
+    "series",
+    "objects",
+    "calculations",
+    "legend",
+    "viewport",
+    "editor",
+    "extensions"
+  ],
+  "$defs": {
+    "spectralSettings": {
+      "type": "object",
+      "if": {
+        "required": [
+          "radiation_lines"
+        ]
+      },
+      "then": {
+        "required": [
+          "decomposition",
+          "wavelength",
+          "wavelength2",
+          "ratio"
+        ],
+        "properties": {
+          "wavelength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 5
+          },
+          "wavelength2": {
+            "const": null
+          },
+          "ratio": {
+            "const": 0
+          },
+          "radiation_lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "description": "Ordered source lines. The first wavelength is the legacy wavelength. Wavelength equality and distinctness are checked by the reader.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "wavelength_a",
+                "relative_intensity"
+              ],
+              "properties": {
+                "wavelength_a": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 5
+                },
+                "relative_intensity": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

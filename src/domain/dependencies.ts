@@ -38,7 +38,7 @@ export function datasetUnits(p:ProjectDocument,datasetId:string):{x:string;y:str
  if(cached&&cached.x===p.axes.x.unit&&cached.y===p.axes.y.unit&&cached.source===p.extensions.datasetUnits)return cached.values.get(datasetId)??{x:p.axes.x.unit,y:p.axes.y.unit};
  const units=new Map<string,{x:string;y:string}>();
  for(const d of p.datasets)if(d.role==='raw')units.set(d.id,(p.extensions.datasetUnits as Record<string,{x:string;y:string}>|undefined)?.[d.id]??{x:p.axes.x.unit,y:p.axes.y.unit});
- for(const c of index.order){const source=units.get(c.sourceDatasetIds[0])??{x:p.axes.x.unit,y:p.axes.y.unit},fieldUnit=c.parameters.field==='x'?source.x:source.y;if(c.resultDatasetId)units.set(c.resultDatasetId,c.kind==='histogram'?{x:fieldUnit,y:c.parameters.normalization==='density'&&fieldUnit?`1/(${fieldUnit})`:''}:c.kind==='derivative'?{x:source.x,y:`${source.y||'Y'}/${source.x||'X'}`}:source)}
+ for(const c of index.order){const source=units.get(c.sourceDatasetIds[0])??{x:p.axes.x.unit,y:p.axes.y.unit},fieldUnit=c.parameters.field==='x'?source.x:source.y;if(c.resultDatasetId)units.set(c.resultDatasetId,c.kind==='xrd-calibration'?{x:'° 2θ',y:c.parameters.squared_input?'°²':'°'}:c.kind==='histogram'?{x:fieldUnit,y:c.parameters.normalization==='density'&&fieldUnit?`1/(${fieldUnit})`:''}:c.kind==='derivative'?{x:source.x,y:`${source.y||'Y'}/${source.x||'X'}`}:source)}
  unitIndexes.set(index,{x:p.axes.x.unit,y:p.axes.y.unit,source:p.extensions.datasetUnits,values:units});return units.get(datasetId)??{x:p.axes.x.unit,y:p.axes.y.unit};
 }
 export function dependentCalculations(index:DependencyIndex,datasetIds:Iterable<string>):Set<string>{
@@ -57,8 +57,10 @@ export function invalidateDataEdit(before:ProjectDocument,next:ProjectDocument,l
  if(before===next||label==='recalculate'||label==='UpdateCalculation')return next;
  const index=dependencyIndex(before),changed:string[]=[];
  if(before.axes.x.unit!==next.axes.x.unit||before.axes.y.unit!==next.axes.y.unit)changed.push(...next.datasets.filter(d=>d.role==='raw').map(d=>d.id));
- else if(before.datasets!==next.datasets)for(const d of next.datasets)if(index.datasets.has(d.id)&&index.datasets.get(d.id)!.points!==d.points)changed.push(d.id);
- return changed.length?invalidateDependents(next,changed):next;
+ else if(before.datasets!==next.datasets)for(const d of next.datasets){const old=index.datasets.get(d.id);if(old&&(old.points!==d.points||old.uncertainty!==d.uncertainty))changed.push(d.id)}
+ const priorSpectrum=before.extensions.diffractionRadiation as Record<string,unknown>|undefined,nextSpectrum=next.extensions.diffractionRadiation as Record<string,unknown>|undefined;
+ if(priorSpectrum!==nextSpectrum)for(const d of next.datasets)if(index.datasets.has(d.id)&&priorSpectrum?.[d.id]!==nextSpectrum?.[d.id])changed.push(d.id);
+ return changed.length?invalidateDependents(next,new Set(changed)):next;
 }
 export type DataNodeKey = `dataset:${string}`|`calculation:${string}`|`series:${string}`;
 export interface RemovalPlan {datasets:Set<string>;calculations:Set<string>;series:Set<string>;linked:number}

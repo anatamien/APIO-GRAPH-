@@ -221,7 +221,7 @@ fn request_bytes<'a>(
 ) -> Result<Cow<'a, [u8]>, String> {
     request_bytes_limit(request, access, MAX_FILE_BYTES)
 }
-fn request_bytes_limit<'a>(
+pub(crate) fn request_bytes_limit<'a>(
     request: &'a Request<'_>,
     access: &FileAccess,
     limit: u64,

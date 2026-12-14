@@ -11,5 +11,5 @@ export interface PeakMeasurement {
  level:number|null;
  incomplete:boolean;
 }
-export interface ScientificData {peaks?:PeakMeasurement[];peakFit?:import('./math/peakFit').PeakFitData;xrd?:import('../features/analysis/xrd/types').XrdData}
+export interface ScientificData {peaks?:PeakMeasurement[];peakFit?:import('./math/peakFit').PeakFitData;xrdBroadening?:import('../features/analysis/xrd/broadening/types').BroadeningResult;xrdCalibration?:import('../features/analysis/xrd/calibration/types').CalibrationResult;xrd?:import('../features/analysis/xrd/types').XrdData}
 export interface CalculationDisplay {visible:boolean;stroke:string;opacity:number;label:boolean}

@@ -1,0 +1,50 @@
+.rmrsln-replay {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.rmrsln-replay :is(h3, p, p.analysis-note, figure) { margin: 0; }
+.rmrsln-replay h3 { font-size: inherit; }
+.rmrsln-replay-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-bottom: 5px;
+}
+.rmrsln-replay-legend span::before {
+    content: "";
+    display: inline-block;
+    width: 20px;
+    margin-inline-end: 6px;
+    vertical-align: middle;
+    border-top: 2px solid var(--text);
+}
+.rmrsln-replay-legend span + span::before { border-top: 2px dashed var(--accent); }
+.rmrsln-replay-plot {
+    display: grid;
+    grid-template-columns: fit-content(30%) minmax(0, 1fr);
+    gap: 3px 6px;
+    font-size: .9em;
+    color: var(--muted);
+}
+.rmrsln-replay-plot svg {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 136px;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    border-inline-start: 1px solid var(--line);
+}
+.rmrsln-replay-scale, .rmrsln-replay-angles { display: flex; justify-content: space-between; gap: 4px; }
+.rmrsln-replay-scale { flex-direction: column; text-align: end; line-height: 1; }
+.rmrsln-replay-angles { grid-column: 2; }
+.rmrsln-replay [role="note"] {
+    padding-inline-start: 8px;
+    border-inline-start: 2px solid var(--warning);
+    color: var(--warning);
+}

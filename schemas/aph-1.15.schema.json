@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.15.schema.json",
+  "title": "APIO GRAPH project 1.15",
+  "description": "APH 1.14 plus opt-in large fixed Le Bail. Algorithm 10 can retain a last iterate at its iteration limit. Rank, condition, correlations and intensity uncertainties are not assessed.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/format"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.15\\.[0-9]+$"
+    },
+    "createdWith": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/createdWith"
+    },
+    "project": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/project"
+    },
+    "page": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/page"
+    },
+    "axes": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/axes"
+    },
+    "datasets": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/datasets"
+    },
+    "series": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/series"
+    },
+    "objects": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/objects"
+    },
+    "calculations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "xrd-fit"
+            },
+            "algorithmVersion": {
+              "const": 10
+            }
+          },
+          "required": [
+            "kind",
+            "algorithmVersion"
+          ]
+        },
+        "then": {
+          "$ref": "#/$defs/largeFixedFit"
+        },
+        "else": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.14.schema.json#/properties/calculations/items"
+        }
+      },
+      "maxItems": 10000
+    },
+    "legend": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/legend"
+    },
+    "viewport": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/viewport"
+    },
+    "editor": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/editor"
+    },
+    "extensions": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/properties/extensions"
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "createdWith",
+    "project",
+    "page",
+    "axes",
+    "datasets",
+    "series",
+    "objects",
+    "calculations",
+    "legend",
+    "viewport",
+    "editor",
+    "extensions"
+  ],
+  "$defs": {
+    "largeFixedFit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/id"
+        },
+        "kind": {
+          "const": "xrd-fit"
+        },
+        "sourceDatasetIds": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/sourceDatasetIds",
+          "type": "array",
+          "maxItems": 1
+        },
+        "resultDatasetId": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/id"
+        },
+        "parameters": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/parameters",
+          "type": "object",
+          "required": [
+            "settings",
+            "phases",
+            "weightMode"
+          ],
+          "properties": {
+            "settings": {
+              "$ref": "#/$defs/largeFixedSettings"
+            },
+            "phases": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6
+            },
+            "weightMode": {
+              "enum": [
+                "counting",
+                "uncertainty"
+              ]
+            },
+            "refinement": false,
+            "calibrationId": false,
+            "calibrationScope": false
+          }
+        },
+        "algorithmVersion": {
+          "const": 10
+        },
+        "status": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/status"
+        },
+        "summary": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/summary"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "xrd": {
+              "$ref": "#/$defs/largeFixedResult"
+            }
+          },
+          "required": [
+            "xrd"
+          ]
+        },
+        "display": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/display"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "sourceDatasetIds",
+        "resultDatasetId",
+        "parameters",
+        "algorithmVersion",
+        "status",
+        "summary"
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "valid"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "data"
+        ]
+      }
+    },
+    "largeFixedSettings": {
+      "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.13.schema.json#/$defs/spectralSettings",
+      "type": "object",
+      "required": [
+        "profile_model",
+        "wpd",
+        "layered",
+        "decomposition"
+      ],
+      "properties": {
+        "profile_model": {
+          "const": "voigt"
+        },
+        "wpd": {
+          "const": false
+        },
+        "layered": {
+          "const": false
+        },
+        "fcj_geometry": false,
+        "excluded_ranges": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/allOf/0/then/properties/parameters/properties/settings/properties/excluded_ranges"
+        },
+        "decomposition": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "le-bail"
+            },
+            "solver": {
+              "const": "large-fixed-le-bail-v1"
+            },
+            "gaussian_fwhm_deg": {
+              "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdDecompositionSettings/properties/gaussian_fwhm_deg"
+            },
+            "lorentzian_fwhm_deg": {
+              "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdDecompositionSettings/properties/lorentzian_fwhm_deg"
+            },
+            "refine_cell": {
+              "const": false
+            },
+            "refine_zero": {
+              "const": false
+            },
+            "refine_width": {
+              "const": false
+            }
+          },
+          "required": [
+            "method",
+            "solver",
+            "gaussian_fwhm_deg",
+            "lorentzian_fwhm_deg",
+            "refine_cell",
+            "refine_zero",
+            "refine_width"
+          ]
+        }
+      }
+    },
+    "largeFixedResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "engine_version": {
+          "const": "apio-xrd-10"
+        },
+        "phases": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "rwp_pct": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/data/properties/xrd/properties/rwp_pct"
+        },
+        "zero_shift_deg": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/data/properties/xrd/properties/zero_shift_deg"
+        },
+        "notes": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/data/properties/xrd/properties/notes"
+        },
+        "composition_sensitive": {
+          "const": false
+        },
+        "background_diagnostics": {
+          "type": "null"
+        },
+        "elapsed_ms": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/calculation/properties/data/properties/xrd/properties/elapsed_ms"
+        },
+        "wpd": {
+          "type": "null"
+        },
+        "exclusions": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdExclusions"
+        },
+        "decomposition": {
+          "$ref": "#/$defs/largeFixedReport"
+        }
+      },
+      "required": [
+        "version",
+        "engine_version",
+        "phases",
+        "rwp_pct",
+        "zero_shift_deg",
+        "notes",
+        "composition_sensitive",
+        "background_diagnostics",
+        "elapsed_ms",
+        "wpd",
+        "decomposition"
+      ]
+    },
+    "largeFixedReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "const": "le-bail"
+        },
+        "intensity_constraint": {
+          "const": "nonnegative"
+        },
+        "stop": {
+          "enum": [
+            "converged",
+            "iteration-limit"
+          ]
+        },
+        "iterations": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdDecompositionReport/properties/iterations"
+        },
+        "evaluations": {
+          "const": 1
+        },
+        "phases": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdDecompositionReport/properties/phases"
+        },
+        "groups": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.14.schema.json#/$defs/largeFixedReport/properties/groups"
+        },
+        "intensity_rank": {
+          "type": "null"
+        },
+        "intensity_condition": {
+          "type": "null"
+        },
+        "correlations": {
+          "type": "null"
+        },
+        "gaussian_fwhm_deg": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdDecompositionReport/properties/gaussian_fwhm_deg"
+        },
+        "lorentzian_fwhm_deg": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdDecompositionReport/properties/lorentzian_fwhm_deg"
+        },
+        "notes": {
+          "$ref": "https://github.com/anatamien/APIO-GRAPH/blob/main/schemas/aph-1.12.schema.json#/$defs/xrdDecompositionReport/properties/notes"
+        }
+      },
+      "required": [
+        "method",
+        "intensity_constraint",
+        "stop",
+        "iterations",
+        "evaluations",
+        "phases",
+        "groups",
+        "intensity_rank",
+        "intensity_condition",
+        "correlations",
+        "gaussian_fwhm_deg",
+        "lorentzian_fwhm_deg",
+        "notes"
+      ]
+    }
+  }
+}

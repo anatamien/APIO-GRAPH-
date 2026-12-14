@@ -8,6 +8,9 @@ use std::{
     sync::OnceLock,
 };
 
+pub(crate) mod adp;
+pub(crate) mod factors;
+
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Cell {
     pub a: f64,
@@ -19,7 +22,7 @@ pub struct Cell {
 }
 
 impl Cell {
-    fn direct_metric(self) -> Matrix3<f64> {
+    pub(crate) fn direct_metric(self) -> Matrix3<f64> {
         let Self {
             a,
             b,
@@ -45,7 +48,7 @@ impl Cell {
     pub fn values(self) -> [f64; 6] {
         [self.a, self.b, self.c, self.alpha, self.beta, self.gamma]
     }
-    fn from_values(v: [f64; 6]) -> Self {
+    pub(crate) fn from_values(v: [f64; 6]) -> Self {
         Self {
             a: v[0],
             b: v[1],
@@ -98,6 +101,13 @@ fn coefficients() -> &'static HashMap<&'static str, Scattering> {
             })
             .collect()
     })
+}
+
+pub(crate) fn element_mass_u(symbol: &str) -> Option<f64> {
+    coefficients()
+        .get(symbol)
+        .map(|row| row.mass)
+        .filter(|m| m.is_normal() && *m > 0.)
 }
 
 pub struct Phase {
@@ -207,18 +217,7 @@ impl Phase {
                 == 1,
             "expected one structure per CIF"
         );
-        let options = CifOptions::default();
-        let (s, fixed_ops) = match cifmi::read_cif_str(&text, &options) {
-            Ok(structure) => (structure, 0),
-            Err(error) if error.to_string().contains("1/2t") => {
-                let (normalized, count) = normalize_vesta_operations(&text);
-                if count == 0 {
-                    return Err(error.into());
-                }
-                (cifmi::read_cif_str(&normalized, &options)?, count)
-            }
-            Err(error) => return Err(error.into()),
-        };
+        let (s, normalization) = read_cif_with_vesta_fix(text)?;
         let base = Cell {
             a: s.cell.a,
             b: s.cell.b,
@@ -305,11 +304,7 @@ impl Phase {
             .collect();
         elements.sort_unstable();
         elements.dedup();
-        if fixed_ops > 0 {
-            diagnostics.push(format!(
-                "Normalized VESTA 1/2t → 1/2 in {fixed_ops} symmetry operations in memory"
-            ));
-        }
+        diagnostics.extend(normalization);
         Ok(Self {
             name: path
                 .file_stem()
@@ -330,6 +325,26 @@ impl Phase {
             cell_groups: cell_groups(&s, base),
             diagnostics,
         })
+    }
+}
+
+/// Retry only the known VESTA symmetry-token issue on a temporary copy.
+/// Callers still apply their own block, symmetry and metric checks.
+pub(crate) fn read_cif_with_vesta_fix(text: &str) -> Result<(Structure, Option<String>)> {
+    let options = CifOptions::default();
+    match cifmi::read_cif_str(text, &options) {
+        Ok(structure) => Ok((structure, None)),
+        Err(error) if error.to_string().contains("1/2t") => {
+            let (normalized, count) = normalize_vesta_operations(text);
+            if count == 0 {
+                return Err(error.into());
+            }
+            let structure = cifmi::read_cif_str(&normalized, &options)?;
+            let warning =
+                format!("Normalized VESTA 1/2t → 1/2 in {count} symmetry operations in memory");
+            Ok((structure, Some(warning)))
+        }
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -404,3 +419,6 @@ mod tests {
         assert!(out.contains("_note\n  'x+1/2t, y+1/2t, z'"));
     }
 }
+
+#[cfg(test)]
+mod adp_tests;

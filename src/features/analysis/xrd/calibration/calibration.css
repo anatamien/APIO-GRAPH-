@@ -1,0 +1,11 @@
+.calibration-table-wrap{max-width:100%;overflow:auto;margin-block:8px}
+.calibration-table-wrap table{border-collapse:collapse;width:100%;font-size:var(--caption-size)}
+.calibration-table-wrap th,.calibration-table-wrap td{border-bottom:1px solid var(--border);padding:6px 8px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.calibration-table-wrap th{font-weight:500;color:var(--muted)}
+.calibration-table-wrap th:first-child,.calibration-table-wrap td:first-child{text-align:left}
+.calibration-row-picker{max-height:230px}
+.calibration-row-picker input[type=checkbox]{width:16px;min-height:16px;height:16px}
+.calibration-report details>summary{font-size:var(--caption-size);cursor:pointer;padding-block:6px}
+.calibration-report dl.analysis-summary{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.calibration-report .analysis-summary dd{min-width:0}
+.calibration-link .analysis-note{overflow-wrap:anywhere}

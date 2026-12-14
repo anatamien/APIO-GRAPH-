@@ -59,11 +59,11 @@ for(const theme of ['light','dark','system']as const)test(`Origin ${theme} theme
  await page.setViewportSize({width:760,height:680});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(process.env.APIO_SCREENSHOT_DIR){await mkdir(process.env.APIO_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:`${process.env.APIO_SCREENSHOT_DIR}/origin-${theme}-en-small.png`});}
 });
-test('Origin themes, RU/EN, larger controls and 100–200% display densities keep data and controls accessible',async({browser})=>{
+test('Origin themes, RU/EN, larger controls and 100–200% display densities keep data and controls accessible',async({browser,baseURL})=>{
  test.setTimeout(90000);const file=await ownFile();
  for(const theme of ['light','dark','system']as const)for(const language of ['ru','en']as const)for(const scale of [1,1.5,2]){
-  const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:scale});
-  try{const page=await context.newPage();await page.addInitScript(settings=>localStorage.setItem('apio.settings',JSON.stringify(settings)),{theme,language,largeUI:scale>1});await page.goto('http://127.0.0.1:1420/');await page.locator('input[type=file]').setInputFiles(file);
+  const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:scale,baseURL});
+  try{const page=await context.newPage();await page.addInitScript(settings=>localStorage.setItem('apio.settings',JSON.stringify(settings)),{theme,language,largeUI:scale>1});await page.goto('/');await page.locator('input[type=file]').setInputFiles(file);
    await expect(page.getByRole('table').getByText('Own sample',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:language==='ru'?'Команды Origin':'Origin commands',exact:true})).toBeVisible();await expect(page.locator('.origin-report')).toHaveCount(0);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(await page.locator('.origin-table-scroll tbody tr').count()).toBeLessThan(65);
    if(process.env.APIO_SCREENSHOT_DIR&&theme!=='system'&&((language==='ru'&&scale===1)||(language==='en'&&scale===2))){await mkdir(process.env.APIO_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:`${process.env.APIO_SCREENSHOT_DIR}/origin-${theme}-${language}-${scale*100}pct.png`});}

@@ -554,3 +554,5 @@ resource rule. Dependencies retain their original licenses.
 | zlib-rs | 0.6.8 | Zlib |
 | zmij | 1.0.23 | MIT |
 | zopfli | 0.8.4 | Apache-2.0 |
+
+Voigt evaluation additionally uses `errorfunctions` 0.2.0 (MIT), a Rust port of Steven G. Johnson's MIT Faddeeva implementation. Its `num` 0.4.3 and `num-iter` 0.1.46 dependencies use MIT OR Apache-2.0. Full licenses are included in [the license index](licenses/README.md). These are compiled into the native application; no separate scientific runtime is required.

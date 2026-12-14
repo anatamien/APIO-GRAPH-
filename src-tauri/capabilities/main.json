@@ -5,9 +5,13 @@
   "local": true,
   "windows": ["main"],
   "permissions": [
+    "allow-xrd-scherrer-v1",
     "allow-xrd-start",
+    "allow-xrd-start-archive",
+    "allow-xrd-start-archive-preview-v1",
     "allow-xrd-poll",
     "allow-xrd-result",
+    "allow-xrd-save-cif-copy",
     "allow-xrd-cancel",
     "allow-open-file",
     "allow-initial-file",

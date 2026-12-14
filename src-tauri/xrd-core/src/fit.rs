@@ -5,6 +5,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use nalgebra::{DMatrix, DVector};
 use serde::Serialize;
+pub mod refinement;
 #[path = "validation.rs"]
 pub mod validation;
 #[path = "wpd.rs"]
@@ -17,6 +18,10 @@ const NOTICEABLE_WEIGHT_SHIFT_PP: f64 = 3.0;
 
 #[derive(Clone, Copy, Serialize)]
 pub struct Options {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fcj_geometry: Option<crate::fcj::Geometry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_model: Option<crate::profile::ProfileModel>,
     pub max_phases: usize,
     pub beam: usize,
     pub min_angle: f64,
@@ -37,6 +42,7 @@ pub struct Component {
 }
 #[derive(Clone)]
 pub struct Model {
+    pub asymmetry: f64,
     pub parts: Vec<Component>,
     pub zero: f64,
     pub scales: Vec<f64>,
@@ -54,6 +60,8 @@ struct Grid {
     denominator: f64,
     base: Vec<f64>,
     anchors: Option<crate::background::AnchorSet>,
+    observations: usize,
+    evidence: f64,
 }
 struct Template {
     projection: Vec<f64>,
@@ -77,7 +85,7 @@ pub struct PhaseResult {
     pub cell: Cell,
     pub cell_sigma: [Option<f64>; 6],
     pub volume_a3: f64,
-    pub size_a: f64,
+    pub size_a: Option<f64>,
     pub size_sigma_a: Option<f64>,
     pub size_001_a: Option<f64>,
     pub size_001_sigma_a: Option<f64>,
@@ -128,6 +136,7 @@ pub struct ReflectionWindow {
     pub curves: Vec<[f64; 4]>,
 }
 pub struct Fit {
+    pub refinement: Option<crate::refinement::RefinementReport>,
     pub x: Vec<f64>,
     pub y: Vec<f64>,
     pub weights: Vec<f64>,
@@ -252,6 +261,7 @@ impl Grid {
         stride: usize,
         holdout: Option<[f64; 2]>,
     ) -> Result<Self> {
+        let excluded = scan.weights.contains(&0.);
         let selected: Vec<_> = scan
             .x
             .iter()
@@ -260,6 +270,19 @@ impl Grid {
             .map(|(i, _)| i)
             .step_by(stride)
             .collect();
+        if excluded
+            && stride > 1
+            && selected
+                .iter()
+                .filter(|&&i| {
+                    scan.weights[i] > 0.
+                        && !holdout.is_some_and(|[lo, hi]| (lo..=hi).contains(&scan.x[i]))
+                })
+                .count()
+                < 40
+        {
+            return Self::with_holdout(scan, opt, 1, holdout);
+        }
         ensure!(
             selected.len() >= 40,
             "fewer than 40 points in the fit interval"
@@ -383,7 +406,7 @@ impl Grid {
                 for (v, p) in column.iter_mut().zip(previous) {
                     *v -= d * p;
                 }
-                if holdout.is_some() || opt.anchored_background {
+                if excluded || holdout.is_some() || opt.anchored_background {
                     for (v, p) in values.iter_mut().zip(&unweighted_basis[i]) {
                         *v -= d * p;
                     }
@@ -395,7 +418,7 @@ impl Grid {
                     *v /= norm;
                 }
                 basis.push(column);
-                if holdout.is_some() || opt.anchored_background {
+                if excluded || holdout.is_some() || opt.anchored_background {
                     for v in &mut values {
                         *v /= norm;
                     }
@@ -410,18 +433,32 @@ impl Grid {
             .map(|((y, b), w)| (y - b) * w)
             .collect();
         let denominator = y.iter().zip(&sw).map(|(y, w)| (y * w).powi(2)).sum();
+        let observations = if excluded {
+            sw.iter().filter(|&&w| w > 0.).count()
+        } else {
+            x.len()
+        };
+        let evidence = if excluded {
+            masked_evidence(&x, &sw)
+        } else {
+            ((x.last().unwrap() - x[0]) / 0.15)
+                .min(x.len() as f64)
+                .max(2.)
+        };
         let mut g = Self {
             x,
             y,
             sw,
             q: basis,
-            unweighted_basis: (holdout.is_some() || opt.anchored_background)
+            unweighted_basis: (excluded || holdout.is_some() || opt.anchored_background)
                 .then_some(unweighted_basis),
             yy: 0.0,
             yp: Vec::new(),
             denominator,
             base,
             anchors: anchor_set,
+            observations,
+            evidence,
         };
         g.yp = g.project(&yw);
         g.yy = dot(&g.yp, &g.yp);
@@ -452,10 +489,19 @@ impl Grid {
     }
     fn score(&self, sse: f64, params: usize) -> f64 {
         // Adjacent oversampled points are not independent evidence of another phase.
-        let n = ((self.x.last().unwrap() - self.x[0]) / 0.15)
-            .min(self.x.len() as f64)
-            .max(2.0);
-        n * (sse / self.x.len() as f64).max(1e-14).ln() + params as f64 * n.ln()
+        let n = self.evidence;
+        n * (sse / self.observations as f64).max(1e-14).ln() + params as f64 * n.ln()
+    }
+    fn background_from_residual(&self, weighted: &[f64]) -> Option<Vec<f64>> {
+        let basis = self.unweighted_basis.as_ref()?;
+        let mut background = self.base.clone();
+        for (q, values) in self.q.iter().zip(basis) {
+            let coefficient = dot(weighted, q);
+            for (b, v) in background.iter_mut().zip(values) {
+                *b += coefficient * v;
+            }
+        }
+        Some(background)
     }
     fn rwp(&self, sse: f64) -> f64 {
         100.0 * (sse / self.denominator).max(0.0).sqrt()
@@ -470,6 +516,26 @@ impl Grid {
                 .sum(),
         )
     }
+}
+
+fn masked_evidence(x: &[f64], weights: &[f64]) -> f64 {
+    let mut total = 0.;
+    let mut start = 0.;
+    let mut last = 0.;
+    let mut count = 0;
+    for (&x, &w) in x.iter().zip(weights).chain(std::iter::once((&0., &0.))) {
+        if w > 0. {
+            if count == 0 {
+                start = x;
+            }
+            last = x;
+            count += 1;
+        } else if count > 0 {
+            total += ((last - start) / 0.15).min(count as f64).max(1.);
+            count = 0;
+        }
+    }
+    total.max(2.)
 }
 
 fn projected_residual(grid: &Grid, t: &[&Template], s: &[f64]) -> Vec<f64> {
@@ -535,6 +601,9 @@ fn shape(gauss: f64, lorentz: f64) -> (f64, f64) {
 }
 
 struct Peak {
+    bragg: f64,
+    gaussian: f64,
+    lorentzian: f64,
     center: f64,
     width: f64,
     eta: f64,
@@ -597,14 +666,19 @@ fn visit_peaks(
                 continue;
             }
             let theta = s.asin();
-            let center = 2.0 * theta.to_degrees() + zero;
+            let bragg = 2.0 * theta.to_degrees();
+            let center = bragg + zero;
             if center < min - 10.0 || center > max + 10.0 {
                 continue;
             }
             let c = (1.0 - s * s).sqrt();
             let tan = s / c;
             let gaussian = opt.instrument.map_or(0.0, |[u, v, w]| {
-                (u * tan * tan + v * tan + w).max(0.0).sqrt()
+                if opt.profile_model.is_some() {
+                    crate::profile::instrument_variance([u, v, w], theta.tan()).sqrt()
+                } else {
+                    (u * tan * tan + v * tan + w).max(0.0).sqrt()
+                }
             });
             let lorentz = particle_width / c;
             // With no calibration use a mixed apparent peak instead of attributing all broadening to the sample.
@@ -617,6 +691,9 @@ fn visit_peaks(
             // Division by mass² only conditions the fit. It is reversed in the mass-fraction conversion.
             let area = line.intensity / phase.mass_u.powi(2) * lp * fraction * orientation;
             visit(Peak {
+                bragg,
+                gaussian,
+                lorentzian: lorentz,
                 center,
                 width,
                 eta,
@@ -634,7 +711,56 @@ fn profile(
     p: &[f64],
     zero: f64,
     opt: Options,
+    asymmetry: f64,
 ) -> Vec<f64> {
+    if opt.profile_model == Some(crate::profile::ProfileModel::FcjVoigt) {
+        let Some(geometry) = opt.fcj_geometry else {
+            return vec![f64::NAN; grid.x.len()];
+        };
+        let mut lines = Vec::new();
+        visit_peaks(grid, scan, phase, p, zero, opt, |peak| {
+            lines.push(crate::profile_sum::Line {
+                center: peak.bragg,
+                gaussian: peak.gaussian,
+                lorentzian: peak.lorentzian,
+                area: peak.area,
+            })
+        });
+        // Native search guards prove geometric domain and resolution valid for
+        // every allowed candidate, before coarse search or the solver starts.
+        return crate::profile_sum::sum_prepared(
+            &grid.x,
+            &lines,
+            |line| {
+                crate::fcj::Kernel::new(line.center, zero, line.gaussian, line.lorentzian, geometry)
+            },
+            |x, kernel| {
+                kernel
+                    .as_ref()
+                    .map_or(f64::NAN, |k| k.density(x).unwrap_or(f64::NAN))
+            },
+        );
+    }
+    if opt.profile_model.is_some() {
+        let mut lines = Vec::new();
+        visit_peaks(grid, scan, phase, p, zero, opt, |peak| {
+            lines.push(crate::profile_sum::Line {
+                center: peak.center,
+                gaussian: peak.gaussian,
+                lorentzian: peak.lorentzian,
+                area: peak.area,
+            });
+        });
+        return crate::profile_sum::sum(&grid.x, &lines, |offset, g, l| {
+            match opt.profile_model {
+                Some(crate::profile::ProfileModel::SplitVoigt) => {
+                    crate::profile::split_voigt(offset, g, l, asymmetry)
+                }
+                _ => crate::profile::voigt(offset, g, l),
+            }
+            .unwrap_or(f64::NAN)
+        });
+    }
     let mut result = vec![0.0; grid.x.len()];
     visit_peaks(
         grid,
@@ -655,9 +781,9 @@ fn profile(
             let upper = grid.x.partition_point(|x| *x <= center + half);
             let gaussian_coef = area * (1.0 - eta) * 0.9394372787 / width;
             let lorentz_coef = area * eta * std::f64::consts::FRAC_2_PI / width;
-            for i in lower..upper {
+            for (i, sample) in result.iter_mut().enumerate().take(upper).skip(lower) {
                 let z2 = ((grid.x[i] - center) / width).powi(2);
-                result[i] += gaussian_coef * (-std::f64::consts::LN_2 * 4.0 * z2).exp()
+                *sample += gaussian_coef * (-std::f64::consts::LN_2 * 4.0 * z2).exp()
                     + lorentz_coef / (1.0 + 4.0 * z2);
             }
         },
@@ -672,8 +798,17 @@ fn template(
     c: &Component,
     zero: f64,
     opt: Options,
+    asymmetry: f64,
 ) -> Template {
-    grid.template(profile(grid, scan, &phases[c.phase], &c.p, zero, opt))
+    grid.template(profile(
+        grid,
+        scan,
+        &phases[c.phase],
+        &c.p,
+        zero,
+        opt,
+        asymmetry,
+    ))
 }
 fn parameter_count(parts: &[Component], opt: Options) -> usize {
     parts.iter().map(|p| p.p.len() + 1).sum::<usize>() + usize::from(opt.zero_range > 0.0)
@@ -722,7 +857,7 @@ fn dictionary_for(
                         p.extend([width.ln(), 0.0]);
                     }
                     let c = Component { phase: i, p };
-                    let t = template(grid, scan, phases, &c, 0.0, opt);
+                    let t = template(grid, scan, phases, &c, 0.0, opt, 1.);
                     variants.push(Variant { part: c, t });
                 }
             }
@@ -803,6 +938,7 @@ fn seed_models(grid: &Grid, dict: &[Vec<Variant>], phases: &[Phase], opt: Option
 
 fn start_model(dict: &[Vec<Variant>], candidate: &SearchModel) -> Model {
     Model {
+        asymmetry: 1.,
         parts: candidate
             .variants
             .iter()
@@ -878,7 +1014,11 @@ fn limits(phase: &Phase, k: usize, opt: Options) -> (f64, f64, f64) {
     } else if k == groups + 2 {
         (-0.46, 0.46, 0.18)
     } else {
-        (0.045_f64.ln(), 7.0_f64.ln(), 0.38)
+        (
+            crate::profile::MIN_SPECIMEN_WIDTH_DEG.ln(),
+            7.0_f64.ln(),
+            0.38,
+        )
     }
 }
 
@@ -894,7 +1034,7 @@ fn refine(
     let mut templates: Vec<_> = model
         .parts
         .iter()
-        .map(|p| template(grid, scan, phases, p, model.zero, opt))
+        .map(|p| template(grid, scan, phases, p, model.zero, opt, model.asymmetry))
         .collect();
     let evaluate = |t: &[Template]| nnls(grid, &t.iter().collect::<Vec<_>>());
     (model.scales, model.sse) = evaluate(&templates);
@@ -919,7 +1059,8 @@ fn refine(
                         if phase.cell(&part.p).reciprocal().is_none() {
                             continue;
                         }
-                        let trial = template(grid, scan, phases, &part, model.zero, opt);
+                        let trial =
+                            template(grid, scan, phases, &part, model.zero, opt, model.asymmetry);
                         let mut refs: Vec<_> = templates.iter().collect();
                         refs[i] = &trial;
                         let (scales, sse) = nnls(grid, &refs);
@@ -945,7 +1086,7 @@ fn refine(
                 let trial: Vec<_> = model
                     .parts
                     .iter()
-                    .map(|p| template(grid, scan, phases, p, shift, opt))
+                    .map(|p| template(grid, scan, phases, p, shift, opt, model.asymmetry))
                     .collect();
                 let (scales, sse) = evaluate(&trial);
                 if sse < model.sse {
@@ -1015,7 +1156,7 @@ fn curves(
         .iter()
         .zip(&m.scales)
         .map(|(p, s)| {
-            profile(grid, scan, &phases[p.phase], &p.p, m.zero, opt)
+            profile(grid, scan, &phases[p.phase], &p.p, m.zero, opt, m.asymmetry)
                 .into_iter()
                 .map(|v| v * s)
                 .collect()
@@ -1027,14 +1168,7 @@ fn curves(
         .enumerate()
         .map(|(i, y)| (y - grid.base[i] - parts.iter().map(|p| p[i]).sum::<f64>()) * grid.sw[i])
         .collect();
-    if let Some(basis) = &grid.unweighted_basis {
-        let mut bg = grid.base.clone();
-        for (q, values) in grid.q.iter().zip(basis) {
-            let coefficient = dot(&weighted_res, q);
-            for (b, v) in bg.iter_mut().zip(values) {
-                *b += coefficient * v;
-            }
-        }
+    if let Some(bg) = grid.background_from_residual(&weighted_res) {
         let total = bg
             .iter()
             .enumerate()
@@ -1085,7 +1219,7 @@ pub fn check_reflections(
         if uses_layered_profile(phase, opt) {
             p.extend([width, 0.0]);
         }
-        let values = profile(&grid, scan, phase, &p, 0.0, opt);
+        let values = profile(&grid, scan, phase, &p, 0.0, opt, 1.);
         let mut lines = Vec::new();
         visit_peaks(&grid, scan, phase, &p, 0.0, opt, |peak| lines.push(peak));
         (values, lines)
@@ -1111,6 +1245,7 @@ pub fn check_reflections(
             let x = grid.x[i];
             let h = target_profile[i];
             if h <= 0.0
+                || grid.sw[i] == 0.
                 || h < 0.10 * max
                 || h < target_profile[i - 1]
                 || h <= target_profile[i + 1]
@@ -1144,7 +1279,8 @@ pub fn check_reflections(
         let range = [center - half, center + half];
         let indices =
             grid.x.partition_point(|&x| x < range[0])..grid.x.partition_point(|&x| x <= range[1]);
-        if indices.len() < 5 || grid.x.len() - indices.len() < 40 {
+        let effective: Vec<_> = indices.clone().filter(|&k| grid.sw[k] > 0.).collect();
+        if effective.len() < 5 || grid.observations - effective.len() < 40 {
             continue;
         }
         let full = Grid::with_holdout(scan, opt, 1, Some(range))?;
@@ -1168,22 +1304,22 @@ pub fn check_reflections(
         let (b, _, components) = curves(&full, scan, phases, &with, opt);
         let weight_offset = scan.x.partition_point(|&x| x < opt.min_angle);
         let measure = |values: &[f64]| {
-            indices
-                .clone()
-                .map(|k| (full.y[k] - values[k]).powi(2) * scan.weights[k + weight_offset])
+            effective
+                .iter()
+                .map(|&k| (full.y[k] - values[k]).powi(2) * scan.weights[k + weight_offset])
                 .sum::<f64>()
         };
-        let denominator = indices
-            .clone()
-            .map(|k| full.y[k].powi(2) * scan.weights[k + weight_offset])
+        let denominator = effective
+            .iter()
+            .map(|&k| full.y[k].powi(2) * scan.weights[k + weight_offset])
             .sum::<f64>();
         let sa = measure(&a);
         let sb = measure(&b);
         // Remove a local constant and slope from the residual and phase shape only for this descriptive statistic.
         // Both displayed predictions and the held-out Rwp keep their original, training-only backgrounds.
         let local = |values: Vec<f64>| {
-            let n = indices.len() as f64;
-            let centered: Vec<_> = indices.clone().map(|k| full.x[k] - center).collect();
+            let n = effective.len() as f64;
+            let centered: Vec<_> = effective.iter().map(|&k| full.x[k] - center).collect();
             let xmean = centered.iter().sum::<f64>() / n;
             let ymean = values.iter().sum::<f64>() / n;
             let slope = centered
@@ -1198,8 +1334,8 @@ pub fn check_reflections(
                 .map(|(x, y)| y - ymean - slope * (x - xmean))
                 .collect::<Vec<_>>()
         };
-        let residual = local(indices.clone().map(|k| full.y[k] - a[k]).collect());
-        let predicted = local(indices.clone().map(|k| components[j][k]).collect());
+        let residual = local(effective.iter().map(|&k| full.y[k] - a[k]).collect());
+        let predicted = local(effective.iter().map(|&k| components[j][k]).collect());
         let norm = dot(&predicted, &predicted);
         let line = target_lines
             .iter()
@@ -1217,7 +1353,7 @@ pub fn check_reflections(
                 .map(|p| (p.center - center).abs())
                 .min_by(f64::total_cmp),
             other_nominal_relative_height: overlap[i],
-            points: indices.len(),
+            points: effective.len(),
             training_weight_pct: weights(phases, &with)[j],
             rwp_without_pct: 100.0 * (sa / denominator.max(1e-30)).sqrt(),
             rwp_with_pct: 100.0 * (sb / denominator.max(1e-30)).sqrt(),
@@ -1300,7 +1436,15 @@ fn uncertainties(
     let full_profile = |model: &Model| {
         let mut v = vec![0.0; grid.x.len()];
         for (part, scale) in model.parts.iter().zip(&model.scales) {
-            let p = profile(grid, scan, &phases[part.phase], &part.p, model.zero, opt);
+            let p = profile(
+                grid,
+                scan,
+                &phases[part.phase],
+                &part.p,
+                model.zero,
+                opt,
+                model.asymmetry,
+            );
             for (v, p) in v.iter_mut().zip(p) {
                 *v += p * scale;
             }
@@ -1385,6 +1529,15 @@ fn uncertainties(
 }
 
 pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>) -> Result<Fit> {
+    run_with_refinement(scan, phases, opt, forced, None)
+}
+pub fn run_with_refinement(
+    scan: &Scan,
+    phases: &[Phase],
+    opt: Options,
+    forced: Option<&[usize]>,
+    recipe: Option<refinement::RefinementInput<'_>>,
+) -> Result<Fit> {
     let dx = (scan.x.last().unwrap() - scan.x[0]) / (scan.x.len() - 1) as f64;
     let stride = (0.070 / dx).round().max(1.0) as usize;
     let coarse = Grid::new(
@@ -1429,18 +1582,19 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
         })
         .map(|m| refine(&full, scan, phases, m.clone(), opt, FULL_STEPS, 4))
         .collect();
-    if forced.is_none() && !finalists.iter().any(|m| m.parts.len() == 1) {
-        if let Some(single) = candidates.iter().find(|m| m.parts.len() == 1) {
-            finalists.push(refine(
-                &full,
-                scan,
-                phases,
-                single.clone(),
-                opt,
-                FULL_STEPS,
-                4,
-            ));
-        }
+    if forced.is_none()
+        && !finalists.iter().any(|m| m.parts.len() == 1)
+        && let Some(single) = candidates.iter().find(|m| m.parts.len() == 1)
+    {
+        finalists.push(refine(
+            &full,
+            scan,
+            phases,
+            single.clone(),
+            opt,
+            FULL_STEPS,
+            4,
+        ));
     }
     finalists.retain(|m| forced.is_some() || m.scales.iter().all(|&s| s > 0.0));
     if opt.anchored_background {
@@ -1472,6 +1626,27 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
             finalists.sort_by(|a, b| a.score.total_cmp(&b.score));
         }
     }
+    let refinement_report = if let Some(input) = recipe {
+        let mut refined = Vec::new();
+        for model in &finalists {
+            let (model, report) =
+                refinement::refine_model(&full, scan, phases, model.clone(), opt, input)?;
+            if !opt.anchored_background
+                || curves(&full, scan, phases, &model, opt)
+                    .1
+                    .iter()
+                    .all(|v| v.is_finite() && *v >= -1e-9)
+            {
+                refined.push((model, report));
+            }
+        }
+        refined.sort_by(|a, b| a.0.score.total_cmp(&b.0.score));
+        let report = refined.first().map(|(_, report)| report.clone());
+        finalists = refined.into_iter().map(|(model, _)| model).collect();
+        report
+    } else {
+        None
+    };
     let best = finalists.first().context(
         "no model survived full-profile refinement with a nonnegative anchored background",
     )?;
@@ -1480,6 +1655,20 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
         "no fitted phase has a positive scale"
     );
     let mut notes = Vec::new();
+    let empirical = opt.profile_model == Some(crate::profile::ProfileModel::SplitVoigt);
+    if opt.profile_model == Some(crate::profile::ProfileModel::FcjVoigt) {
+        notes.push("XRD_FCJ_MODEL: Unit-area intrinsic Voigt convolved with fixed rectangular illuminated-sample and receiving-aperture FCJ geometry, assuming parallel axial incidence. Global zero is applied after the geometry. Input full heights are converted to half-height/radius ratios. This is not a full divergent-beam/Soller optics model or instrument attestation; sizes remain conditional on the supplied intrinsic Gaussian profile and zero microstrain. WPD retains its legacy profile.".into());
+        if let Some(g) = opt.fcj_geometry {
+            notes.push(format!(
+                "FCJ: L = {} mm; 2S = {} mm; 2H = {} mm.",
+                g.radius_mm, g.sample_height_mm, g.detector_height_mm
+            ));
+        }
+    } else if empirical {
+        notes.push("XRD_SPLIT_VOIGT_MODEL: Empirical unit-area two-piece Voigt with a common right/left half-width ratio. Widths refer to the symmetric base before deformation. This is not a physical axial-divergence correction; physical crystallite sizes are unavailable, including at ratio one. WPD retains its legacy profile.".into());
+    } else if opt.profile_model.is_some() {
+        notes.push("XRD_VOIGT_MODEL: Gaussian instrument profile convolved with Lorentzian specimen broadening. Unit-area line densities are evaluated across the selected grid; the existing finite reflection-centre search window remains ±10°. No finite-window area renormalization is applied. This symmetric model does not add microstrain separation or axial asymmetry; WPD retains its legacy profile.".into());
+    }
     if let Some(path) = scan.meta.get("experimental_fixed_background_tsv") {
         notes.push(format!("Экспериментальный контроль: фон точно фиксирован по TSV {path}; параметры фонового сплайна не уточняются. Это условная проверка, не независимая оценка фона."));
     }
@@ -1487,7 +1676,7 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
     let profiles: Vec<_> = best
         .parts
         .iter()
-        .map(|part| template(&full, scan, phases, part, best.zero, opt))
+        .map(|part| template(&full, scan, phases, part, best.zero, opt, best.asymmetry))
         .collect();
     for (i, a) in profiles.iter().enumerate() {
         for (j, b) in profiles.iter().enumerate().take(i) {
@@ -1499,7 +1688,9 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
             }
         }
     }
-    if opt.instrument.is_none() {
+    if empirical {
+        // An empirical deformation cannot separate physical sample/instrument broadening.
+    } else if opt.instrument.is_none() {
         notes.push("Размеры D — кажущиеся по уширению. Приборная функция не задана, микродеформации не отделены.".into());
     } else {
         notes.push(
@@ -1520,18 +1711,39 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
         ..opt
     };
     let alternative_grid = Grid::new(scan, alternative_options, 1)?;
-    let bg_model = refine(
-        &alternative_grid,
-        scan,
-        phases,
-        best.clone(),
-        alternative_options,
-        FULL_STEPS,
-        4,
-    );
+    let bg_model = if let Some(input) = recipe {
+        refinement::refine_model(
+            &alternative_grid,
+            scan,
+            phases,
+            best.clone(),
+            alternative_options,
+            input,
+        )?
+        .0
+    } else {
+        refine(
+            &alternative_grid,
+            scan,
+            phases,
+            best.clone(),
+            alternative_options,
+            FULL_STEPS,
+            4,
+        )
+    };
     let bg_weights = weights(phases, &bg_model);
-    let sigma = uncertainties(&full, scan, phases, best, opt);
-    if sigma.is_none() {
+    let sigma = if refinement_report.is_some() {
+        None
+    } else {
+        uncertainties(&full, scan, phases, best, opt)
+    };
+    if let Some(report) = &refinement_report {
+        notes.push(format!("Управляемое уточнение bounded-lm-v1 после начального поиска {}: {:?}; ранг {}/{}. Прежние оценки σ без учёта новых ограничений не применяются.",report.warm_start,report.stop,report.rank,report.independent_ids.len()));
+        if report.parameters.iter().any(|p| p.at_bound) {
+            notes.push("Параметры управляемого уточнения достигли заданных границ; проверьте применимость модели.".into());
+        }
+    } else if sigma.is_none() {
         notes.push(
             "Матрица неопределённости плохо обусловлена. Значения σ для этого решения не оценены."
                 .into(),
@@ -1592,10 +1804,10 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
             cell,
             cell_sigma: std::array::from_fn(e),
             volume_a3: cell.volume(),
-            size_a: d[i * 9 + 6],
-            size_sigma_a: e(6),
-            size_001_a: uses_layered_profile(phase, opt).then_some(d[i * 9 + 7]),
-            size_001_sigma_a: if uses_layered_profile(phase, opt) {
+            size_a: (!empirical).then_some(d[i * 9 + 6]),
+            size_sigma_a: if empirical { None } else { e(6) },
+            size_001_a: (!empirical && uses_layered_profile(phase, opt)).then_some(d[i * 9 + 7]),
+            size_001_sigma_a: if !empirical && uses_layered_profile(phase, opt) {
                 e(7)
             } else {
                 None
@@ -1675,6 +1887,7 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
         })
         .collect();
     Ok(Fit {
+        refinement: refinement_report,
         x: full.x.clone(),
         y: full.y.clone(),
         weights: full.sw.iter().map(|s| s * s).collect(),
@@ -1711,6 +1924,62 @@ pub fn run(scan: &Scan, phases: &[Phase], opt: Options, forced: Option<&[usize]>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn masked_spline_background_is_finite_and_ignores_masked_values() {
+        use super::*;
+        let x: Vec<_> = (0..200).map(|i| 6. + i as f64 * 0.3).collect();
+        let mut y: Vec<_> = x.iter().map(|x| 20. + x).collect();
+        let mut weights = vec![1.; 200];
+        for i in 50..81 {
+            weights[i] = 0.;
+            y[i] = 10000.;
+        }
+        let scan = Scan {
+            bank: None,
+            x: x.clone(),
+            y,
+            weights,
+            radiation: crate::scan::Radiation {
+                wavelengths_a: vec![1.5406],
+                relative_intensity: vec![1.],
+                source: "synthetic".into(),
+            },
+            meta: Default::default(),
+            background_anchors: None,
+            fixed_background: None,
+        };
+        let opt = Options {
+            max_phases: 1,
+            beam: 1,
+            min_angle: 5.,
+            max_angle: 75.,
+            background: 6.,
+            anchored_background: false,
+            background_flex: 1.,
+            cell_range: 0.,
+            zero_range: 0.,
+            layered: false,
+            profile_model: None,
+            fcj_geometry: None,
+            instrument: None,
+        };
+        let grid = Grid::new(&scan, opt, 1).unwrap();
+        let model = Model {
+            asymmetry: 1.,
+            parts: vec![],
+            scales: vec![],
+            zero: 0.,
+            score: 0.,
+            sse: 0.,
+        };
+        let (curve, background, _) = curves(&grid, &scan, &[], &model, opt);
+        for ((&x, b), c) in x.iter().zip(background).zip(curve) {
+            assert!((b - 20. - x).abs() < 1e-8);
+            assert_eq!(b, c);
+        }
+        assert_eq!(grid.observations, 169);
+        assert_eq!(grid.evidence, 169.);
+    }
     #[test]
     fn supplied_fixed_background_is_preserved_exactly_without_spline_parameters() {
         use super::*;
@@ -1754,6 +2023,8 @@ mod tests {
             cell_range: 0.12,
             zero_range: 0.15,
             layered: false,
+            profile_model: None,
+            fcj_geometry: None,
             instrument: None,
         };
         let grid = Grid::new(&scan, opt, 1).unwrap();
@@ -1769,6 +2040,7 @@ mod tests {
             "fixed-background fit still has spline degrees of freedom"
         );
         let empty = Model {
+            asymmetry: 1.,
             parts: vec![],
             zero: 0.0,
             scales: vec![],
@@ -1839,10 +2111,13 @@ mod tests {
             cell_range: 0.12,
             zero_range: 0.15,
             layered: false,
+            profile_model: None,
+            fcj_geometry: None,
             instrument: None,
         };
         let grid = Grid::new(&scan, opt, 1).unwrap();
         let model = Model {
+            asymmetry: 1.,
             parts: vec![],
             scales: vec![],
             zero: 0.0,
@@ -1881,6 +2156,8 @@ mod tests {
             cell_range: 0.12,
             zero_range: 0.15,
             layered: false,
+            profile_model: None,
+            fcj_geometry: None,
             instrument: None,
         };
         let x: Vec<_> = (0..1400).map(|i| 5.5 + i as f64 * 0.05).collect();
@@ -1901,6 +2178,7 @@ mod tests {
         let range = [12.0, 13.5];
         let grid = Grid::with_holdout(&scan, opt, 1, Some(range)).unwrap();
         let bg = Model {
+            asymmetry: 1.,
             parts: vec![],
             scales: vec![],
             zero: 0.0,
@@ -1945,6 +2223,8 @@ mod tests {
             cell_range: 0.12,
             zero_range: 0.15,
             layered: false,
+            profile_model: None,
+            fcj_geometry: None,
             instrument: None,
         };
         let make_phase = |name: &str, a: f64, mass_u| Phase {
@@ -1999,7 +2279,7 @@ mod tests {
         let expected_size = 0.9 * 1.5406 / width.to_radians();
         for (phase, fraction) in phases.iter().zip([0.70, 0.30]) {
             let scale = 80.0 * fraction * phase.mass_u / phase.base.volume();
-            let contribution = profile(&grid, &scan, phase, &[0.0, width.ln()], 0.0, opt);
+            let contribution = profile(&grid, &scan, phase, &[0.0, width.ln()], 0.0, opt, 1.);
             for (value, contribution) in scan.y.iter_mut().zip(contribution) {
                 *value += scale * contribution;
             }
@@ -2021,7 +2301,7 @@ mod tests {
                 .find(|p| p.name == name || (name == "A" && p.name == "renamed copy of A"))
                 .unwrap();
             assert!((phase.weight_pct - wt).abs() < 0.5);
-            assert!((phase.size_a - expected_size).abs() < 1.0);
+            assert!((phase.size_a.unwrap() - expected_size).abs() < 1.0);
         }
         assert!(fit.rwp < 0.15);
         let fixed = run(&scan, &phases, opt, Some(&[1, 0])).unwrap();

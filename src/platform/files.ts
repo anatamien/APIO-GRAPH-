@@ -218,3 +218,15 @@ export async function clearWorkspaceRecoveryBytes(){await invoke('workspace_reco
 export async function savePassiveBytes(bytes:Uint8Array,extension:'bin'|'opj'|'opju'|'org'|'png'|'jpg'|'gif'|'bmp'|'pdf'|'txt',name='Origin-source'):Promise<void>{if(bytes.length>MAX_FILE_BYTES)throw new Error('FILE_TOO_LARGE');if(isDesktop())await writeNative('save_passive_bytes',bytes,{'x-apio-extension':extension});else download(bytes,name.replace(/[\\/\x00-\x1f]/g,'_').replace(/\.(bin|opj|opju|org)$/i,'')+'.'+extension,'application/octet-stream')}
 
 export async function saveScientificStyleFile(text:string):Promise<void>{const bytes=new TextEncoder().encode(text);if(bytes.length>256*1024)throw new Error('STYLE_INVALID');if(isDesktop())await writeNative('save_passive_bytes',bytes,{'x-apio-extension':'apiostyle'});else download(bytes,'APIO-style.apiostyle','application/json')}
+
+/** Chunked archive upload shares the existing bounded native transfer mechanism. */
+export function startXrdArchive(bytes:Uint8Array,requestId:string,branch:string|null,signal:AbortSignal):Promise<void>{
+ return writeNative<void>('xrd_start_archive',bytes,{'x-apio-request':requestId,'x-apio-branch':branch??''},signal,64*1024*1024);
+}
+
+/** Archived replay uses a separate command, never the default archive import. */
+export function startXrdArchivePreview(bytes: Uint8Array, requestId: string, branch: string, archiveSha256: string, signal: AbortSignal): Promise<void> {
+ return writeNative<void>('xrd_start_archive_preview_v1', bytes, {
+  'x-apio-request': requestId, 'x-apio-branch': branch, 'x-apio-archive-sha256': archiveSha256,
+ }, signal, 64 * 1024 * 1024);
+}

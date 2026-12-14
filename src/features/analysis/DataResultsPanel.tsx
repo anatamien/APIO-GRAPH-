@@ -1,3 +1,5 @@
+import {RmrslnReport} from './xrd/rmrsln/Report';
+import {rmrslnRecord} from './xrd/rmrsln/operations';
 import {ActionButton} from '../../app/controls';
 import {PeakFitReport} from './PeakFitPanel';
 import {importedSnapshot} from '../../domain/importedSnapshots';
@@ -15,6 +17,8 @@ import {AnalysisWorkerClient} from './workerClient';
 import {applyCalculationPatches,calculationInputsUnchanged} from './recalculation';
 import {buildDataTree,flattenDataTree,parameterText,calculationName,type TreeRow} from './dataTree';
 import {Summary} from './AnalysisPanel';
+import {CalibrationReport} from './xrd/calibration/CalibrationReport';
+import {BroadeningReport} from './xrd/broadening/Report';
 import {XrdReport} from './xrd/XrdReport';
 import './data-results.css';
 addTranslations({
@@ -126,7 +130,8 @@ export function DataResultsPanel({project:p,t,state,selectedSeriesId,onChange,on
    </div>}
    {renaming&&<form onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setRenaming(false)}}} onSubmit={e=>{e.preventDefault();const name=draft.trim();if(!name)return;onChange('RenameDataNode',q=>node.key.startsWith('calculation:')?{...q,calculations:q.calculations.map(a=>a.id===c?.id?{...a,parameters:{...a.parameters,resultName:name}}:a)}:node.key.startsWith('series:')?{...q,series:q.series.map(a=>a.id===s?.id?{...a,name}:a)}:{...q,datasets:q.datasets.map(a=>a.id===d?.id?{...a,name}:a)});setRenaming(false)}}><Field label={t('name')}><input autoFocus maxLength={300} value={draft} onChange={e=>setDraft(e.target.value)}/></Field><button type="submit">{t('apply')}</button><button type="button" onClick={()=>setRenaming(false)}>{t('cancel')}</button></form>}
    {removing&&plan&&<div role="alertdialog" aria-label={t('delete')} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setRemoving(false)}}}><p>{t('data.removeWarning')}</p><p>{t('data.datasets')}: {plan.datasets.size} · {t('data.calculations')}: {plan.calculations.size}</p>{plan.linked>0&&<p>{t('data.linkWarning')} {plan.linked}</p>}<button autoFocus onClick={()=>setRemoving(false)}>{t('cancel')}</button><button className="danger" onClick={()=>{const key=node.key;onChange('RemoveDataNode',q=>{const box=document.querySelector('.chart-host')?.getBoundingClientRect();return removeDataNode(q,key,true,createCoordinates(q,box?.width??1200,box?.height??800))});setRemoving(false);setMenu(false);setSelected(undefined);onSelect(undefined)}}>{t('confirm')}</button></div>}
-   {c&&<div className="result-calculation-details"><small>{t('source')}: {c.sourceDatasetIds.map(did=>index.datasets.get(did)?.name??did).join(', ')}</small>{parameterText(c,t)&&<small>{parameterText(c,t)}</small>}{c.status!=='valid'&&<p className="analysis-note">{t('analysisRetained')}</p>}{typeof c.summary.errorCode==='string'&&<p className="analysis-error">{t(c.summary.errorCode)}</p>}{c.data?.xrd?<XrdReport data={c.data.xrd} t={t}/>:c.data?.peakFit?<PeakFitReport fit={c.data.peakFit} t={t}/>:<Summary summary={c.summary} t={t}/>}{!c.resultDatasetId&&<small>{t('unit')}: {scalarUnit}</small>}</div>}
+   {d&&rmrslnRecord(p,d.id)&&<RmrslnReport record={rmrslnRecord(p,d.id)!} t={t}/>}
+   {c&&<div className="result-calculation-details"><small>{t('source')}: {c.sourceDatasetIds.map(did=>index.datasets.get(did)?.name??did).join(', ')}</small>{parameterText(c,t)&&<small>{parameterText(c,t)}</small>}{c.status!=='valid'&&<p className="analysis-note">{t('analysisRetained')}</p>}{typeof c.summary.errorCode==='string'&&<p className="analysis-error">{t(c.summary.errorCode)}</p>}{c.data?.xrdBroadening&&c.status==='valid'?<BroadeningReport result={c.data.xrdBroadening} t={t}/>:c.data?.xrdCalibration?<CalibrationReport result={c.data.xrdCalibration} t={t}/>:c.data?.xrd?<XrdReport data={c.data.xrd} t={t}/>:c.data?.peakFit?<PeakFitReport fit={c.data.peakFit} t={t}/>:<Summary summary={c.summary} t={t}/>}{!c.resultDatasetId&&c.kind!=='xrd-broadening'&&<small>{t('unit')}: {scalarUnit}</small>}</div>}
   </div>}
 
  </Panel>;

@@ -89,10 +89,33 @@ pub fn validate(bytes: &[u8]) -> Result<(), String> {
     let required = m["required"]
         .as_array()
         .ok_or("WORKSPACE_INVALID_MANIFEST")?;
-    if required.len() > 8
-        || required
-            .iter()
-            .any(|v| !matches!(v.as_str(), Some("graph-1.1" | "graph-1.2" | "graph-1.3" | "graph-1.4" | "graph-1.5" | "points-1" | "points-2" | "origin-oim-1")))
+    if required.len() > 19
+        || required.iter().any(|v| {
+            !matches!(
+                v.as_str(),
+                Some(
+                    "graph-1.1"
+                        | "graph-1.2"
+                        | "graph-1.3"
+                        | "graph-1.4"
+                        | "graph-1.5"
+                        | "graph-1.6"
+                        | "graph-1.7"
+                        | "graph-1.8"
+                        | "graph-1.9"
+                        | "graph-1.10"
+                        | "graph-1.11"
+                        | "graph-1.12"
+                        | "graph-1.13"
+                        | "graph-1.14"
+                        | "graph-1.15"
+                        | "graph-1.16"
+                        | "points-1"
+                        | "points-2"
+                        | "origin-oim-1"
+                )
+            )
+        })
     {
         return Err("WORKSPACE_NEWER_READER".into());
     }
@@ -170,7 +193,10 @@ pub fn validate(bytes: &[u8]) -> Result<(), String> {
             for dataset in datasets {
                 let b = resource(&dataset["pointsResource"])?;
                 used.insert(dataset["pointsResource"].as_str().unwrap().to_owned());
-                if b.len() < 16 || !matches!(&b[..8], b"APIOPTS1" | b"APIOPTS2") || b[12..16] != [4, 3, 2, 1] {
+                if b.len() < 16
+                    || !matches!(&b[..8], b"APIOPTS1" | b"APIOPTS2")
+                    || b[12..16] != [4, 3, 2, 1]
+                {
                     return Err("WORKSPACE_INVALID_POINTS".into());
                 }
                 let count = u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize;
@@ -181,13 +207,26 @@ pub fn validate(bytes: &[u8]) -> Result<(), String> {
                 for i in 0..count {
                     let at = 16 + i * record_size;
                     for offset in [36, 44] {
-                        if !f64::from_le_bytes(b[at+offset..at+offset+8].try_into().unwrap()).is_finite() { return Err("WORKSPACE_INVALID_POINTS".into()); }
+                        if !f64::from_le_bytes(b[at + offset..at + offset + 8].try_into().unwrap())
+                            .is_finite()
+                        {
+                            return Err("WORKSPACE_INVALID_POINTS".into());
+                        }
                     }
                     if record_size == 72 {
-                        let flags = u32::from_le_bytes(b[at+52..at+56].try_into().unwrap());
-                        let x = f64::from_le_bytes(b[at+56..at+64].try_into().unwrap());
-                        let y = f64::from_le_bytes(b[at+64..at+72].try_into().unwrap());
-                        if flags > 3 || !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 || (flags & 1 == 0 && x != 0.0) || (flags & 2 == 0 && y != 0.0) { return Err("WORKSPACE_INVALID_POINTS".into()); }
+                        let flags = u32::from_le_bytes(b[at + 52..at + 56].try_into().unwrap());
+                        let x = f64::from_le_bytes(b[at + 56..at + 64].try_into().unwrap());
+                        let y = f64::from_le_bytes(b[at + 64..at + 72].try_into().unwrap());
+                        if flags > 3
+                            || !x.is_finite()
+                            || !y.is_finite()
+                            || x < 0.0
+                            || y < 0.0
+                            || (flags & 1 == 0 && x != 0.0)
+                            || (flags & 2 == 0 && y != 0.0)
+                        {
+                            return Err("WORKSPACE_INVALID_POINTS".into());
+                        }
                     }
                 }
             }
@@ -283,6 +322,20 @@ mod tests {
         assert_eq!(read_chunk(&path, 0, bytes.len()).unwrap(), bytes);
         assert!(read_chunk(&path, 1, bytes.len()).is_err());
         assert!(read_chunk(&path, 0, 1024 * 1024 + 1).is_err());
+    }
+    #[test]
+    fn xrd_graph_capabilities_roundtrip_and_future_graphs_are_rejected() {
+        for minor in 6..=16 {
+            let mut m = manifest();
+            m["required"] = json!(["points-1", format!("graph-1.{minor}")]);
+            validate(&empty_archive(m)).unwrap();
+        }
+        let mut m = manifest();
+        m["required"] = json!(["graph-1.17"]);
+        assert_eq!(
+            validate(&empty_archive(m)).unwrap_err(),
+            "WORKSPACE_NEWER_READER"
+        );
     }
     #[test]
     fn corruption_versions_phantom_tabs_and_unlisted_resources_are_rejected() {

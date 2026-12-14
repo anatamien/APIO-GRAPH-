@@ -277,3 +277,6 @@ Original texts collected from the locked dependencies used for the Windows x64 b
 | npm: react 19.3.1 | MIT | [LICENSE](npm-react-19.3.1/LICENSE) |
 | npm: require-from-string 2.0.2 | MIT | [license](npm-require-from-string-2.0.2/license) |
 | npm: scheduler 0.28.0 | MIT | [LICENSE](npm-scheduler-0.28.0/LICENSE) |
+| cargo: errorfunctions 0.2.0 | MIT | [LICENSE](cargo-errorfunctions-0.2.0/LICENSE) |
+| cargo: num 0.4.3 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo-num-0.4.3/LICENSE-APACHE); [LICENSE-MIT](cargo-num-0.4.3/LICENSE-MIT) |
+| cargo: num-iter 0.1.46 | MIT OR Apache-2.0 | [LICENSE-APACHE](cargo-num-iter-0.1.46/LICENSE-APACHE); [LICENSE-MIT](cargo-num-iter-0.1.46/LICENSE-MIT) |

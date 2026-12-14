@@ -1,0 +1,22 @@
+.xrd-refinement-controls{display:flex;flex-direction:column;gap:8px;min-width:0}
+.xrd-refinement-controls>details>summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.xrd-parameter{display:flex;flex-direction:column;gap:5px;border:0;padding:4px 0;margin:0;min-width:0}
+.xrd-parameter .segment-field{display:block}
+.xrd-parameter .segment-field>span{display:none}
+.xrd-parameter .segments{width:100%;min-width:0}
+.xrd-parameter .segments button{min-width:0;flex:1}
+.xrd-parameter-limits{font-size:var(--font-size-small,11px);color:var(--muted)}
+.xrd-parameter-limits>summary{cursor:pointer;margin-bottom:4px}
+.xrd-parameter:disabled{opacity:.6}
+.xrd-refinement-report .table-scroll{overflow:auto;max-width:100%}
+.xrd-refinement-report table{width:100%;font-size:12px;border-collapse:collapse}
+.xrd-refinement-report th,.xrd-refinement-report td{padding:5px 6px;text-align:left;white-space:nowrap}
+.xrd-refinement-report td:first-child{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.xrd-control-toggle{border:0;padding:0;margin:0;min-width:0}
+.xrd-control-toggle:disabled{opacity:.7}
+.xrd-exclusions .field{margin-bottom:6px}
+.xrd-exclusion-list{list-style:none;padding:0;margin:8px 0;max-height:144px;overflow:auto}
+.xrd-exclusion-list li{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 0;font-variant-numeric:tabular-nums}
+.xrd-exclusion-list li>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xrd-exclusion-list button{flex:none;padding:4px;min-width:24px}
+.xrd-exclusions .xrd-add-exclusion{width:100%}

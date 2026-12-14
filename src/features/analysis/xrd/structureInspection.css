@@ -1,0 +1,28 @@
+.xrd-structure-inspection {
+    min-width: 0;
+    margin-block: 4px 8px;
+    overflow-wrap: anywhere;
+}
+.xrd-structure-inspection > button {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+}
+:is(.xrd-structure-report, .xrd-vesta-review) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-block: 8px;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--border);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+}
+:is(.xrd-structure-report, .xrd-vesta-review) :is(p, ul) { margin: 0; }
+.xrd-structure-report select { min-width: 0; width: 100%; }
+:is(.xrd-structure-report, .xrd-vesta-review) ul { padding: 0; list-style: none; }
+:is(.xrd-structure-report, .xrd-vesta-review) :is(li + li, details p) { margin-block-start: 6px; }
+:is(.xrd-structure-report, .xrd-vesta-review) code { font-size: .9em; white-space: normal; user-select: text; }
+:is(.xrd-structure-report, .xrd-vesta-review) summary { cursor: pointer; }
+.xrd-vesta-review ul { max-height: 12rem; overflow: auto; }
+.xrd-vesta-review li code { white-space: pre-wrap; }
