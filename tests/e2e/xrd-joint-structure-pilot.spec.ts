@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { expect,test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { expect,test,type Page } from '@playwright/test';
 import { addPairs,createProject } from '../../src/domain/model';
 import type { JointStructureRequest } from '../../src/features/analysis/xrd/jointStructureTransport';
 import { installXrdBridge } from '../fixtures/xrdBridge';
@@ -69,31 +70,50 @@ function projectAndRecipe(exe:string){
   coordinate:{phase:0,site:1,direction:0,bounds:[-.03,.04]}};
  return {p,request,inputs};
 }
+async function installPilotBridge(page:Page){
+  await installXrdBridge(page);
+  await page.evaluate(()=>{
+   const api=Reflect.get(window,'__TAURI_INTERNALS__'),original=api.invoke;
+   const jobs=new Map<string,{result?:string;error?:string;exportOnly:boolean}>();
+   const savedCif={cancel:false,copies:[] as {text:string;sha:string}[],rendererReads:0};
+   Reflect.set(window,'jointPilotSavedCif',savedCif);
+   api.invoke=async(command:string,args:{requestId:string;request:{action:string}},options?:unknown)=>{
+    const id=args?.requestId;
+    if(command==='xrd_start'&&['fit-joint-structure-v1','export-joint-structure-cif-v1'].includes(args.request.action)){
+     jobs.set(id,{...await Reflect.get(window,'jointPilotNative')(args.request),exportOnly:args.request.action==='export-joint-structure-cif-v1'});return;
+    }
+    const job=jobs.get(id);
+    if(command==='xrd_poll'&&job)return {status:job.error?'error':'done',stage:'fit',error:job.error??null};
+    if(command==='xrd_result'&&job?.result){
+     if(job.exportOnly){savedCif.rendererReads++;throw new Error('XRD_CIF_SAVE_ONLY');}
+     return new TextEncoder().encode(job.result).buffer;
+    }
+    if(command==='xrd_save_cif_copy'&&job?.exportOnly&&job.result){
+     const result=JSON.parse(job.result);
+     if(savedCif.cancel)return null;
+     savedCif.copies.push({text:result.cif,sha:result.fit.source_sha256});
+     return {source_sha256:result.fit.source_sha256,fit_request_sha256:result.fit.request_sha256,output_sha256:result.output_sha256};
+    }
+    if(command==='xrd_cancel'&&jobs.delete(id))return;
+    return original(command,args,options);
+   };
+  });
+}
 for(const theme of ['light','dark'] as const){
  test(`two-phase pilot stays read-only and fits the compact ${theme} panel`,async({page},info)=>{
   const exe=process.env.APIO_XRD_WORKER_EXE;test.skip(!exe,'Set the native worker');
   const {p,request,inputs}=projectAndRecipe(exe!);
   const calls:string[]=[];
-  await page.exposeFunction('jointPilotNative',(wire:{action:string})=>{calls.push(wire.action);return native(exe!,wire)});
+  await page.exposeFunction('jointPilotNative',(wire:{action:string})=>{
+   calls.push(wire.action);
+   const fitFixture=process.env.APIO_JOINT_CIF_BROKER_FIXTURE;
+   if(theme==='light'&&fitFixture&&wire.action==='fit-joint-structure-v1')writeFileSync(fitFixture,JSON.stringify(wire));
+   return native(exe!,wire);
+  });
   await page.addInitScript(theme=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',theme})),theme);
   await page.goto('/');
   await page.locator('input[type=file]').first().setInputFiles({name:'Joint control.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
-  await installXrdBridge(page);
-  await page.evaluate(()=>{
-   const api=Reflect.get(window,'__TAURI_INTERNALS__'),original=api.invoke;
-   const jobs=new Map<string,{result?:string;error?:string}>();
-   api.invoke=async(command:string,args:{requestId:string;request:{action:string}},options?:unknown)=>{
-    const id=args?.requestId;
-    if(command==='xrd_start'&&args.request.action==='fit-joint-structure-v1'){
-     jobs.set(id,await Reflect.get(window,'jointPilotNative')(args.request));return;
-    }
-    const job=jobs.get(id);
-    if(command==='xrd_poll'&&job)return {status:job.error?'error':'done',stage:'fit',error:job.error??null};
-    if(command==='xrd_result'&&job?.result)return new TextEncoder().encode(job.result).buffer;
-    if(command==='xrd_cancel'&&jobs.delete(id))return;
-    return original(command,args,options);
-   };
-  });
+  await installPilotBridge(page);
   await page.locator('.app-header').getByRole('button',{name:'Mathematics',exact:true}).click();
   await page.getByLabel('Operation',{exact:true}).selectOption('xrd-fit');
   const panel=page.locator('.xrd-panel');
@@ -119,5 +139,58 @@ for(const theme of ['light','dark'] as const){
   await expect(pilot).toBeVisible();
   expect(await pilot.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await pilot.screenshot({path:info.outputPath(`joint-pilot-compact-${theme}.png`)});
+  const copyActions=pilot.locator('.xrd-joint-copy-actions');
+  await expect(copyActions.getByRole('button')).toHaveCount(2);
+  await copyActions.scrollIntoViewIfNeeded();
+  expect(await copyActions.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await copyActions.screenshot({path:info.outputPath("joint-cif-actions-"+theme+".png")});
+  if(theme==='light'){
+   await pilot.getByRole('button',{name:'Save CIF copy for phase 1: Phase 1',exact:true}).click();
+   await expect(pilot.getByRole('status')).toContainText('New CIF copy saved: Phase 1');
+   const copy=await page.evaluate(()=>Reflect.get(window,'jointPilotSavedCif').copies[0]) as {text:string;sha:string};
+   expect(copy.sha).toBe(request.phases[0].source_sha256);
+   expect(copy.text).not.toBe(inputs[0]);
+   expect(Number(/_cell_length_a (\S+)/.exec(copy.text)![1])).toBeCloseTo(5.67*1.0017,8);
+   await page.evaluate(()=>{Reflect.get(window,'jointPilotSavedCif').cancel=true;});
+   await pilot.getByRole('button',{name:'Save CIF copy for phase 2: Phase 2',exact:true}).click();
+   await expect(pilot.getByRole('button',{name:'Save report to project',exact:true})).toBeEnabled();
+   const state=await page.evaluate(()=>Reflect.get(window,'jointPilotSavedCif')) as {copies:unknown[];rendererReads:number};
+   expect(state.copies).toHaveLength(1);
+   expect(state.rendererReads).toBe(0);
+   await pilot.getByRole('button',{name:'Save report to project',exact:true}).click();
+   const savedPanel=panel.locator('.xrd-joint-saved');
+   await expect(savedPanel).toContainText('Saved structural report');
+   const header=page.locator('.app-header');
+   await header.getByRole('button',{name:'Undo',exact:true}).click();
+   await expect(savedPanel).toHaveCount(0);
+   await header.getByRole('button',{name:'Redo',exact:true}).click();
+   await expect(savedPanel).toContainText('Saved structural report');
+   await header.getByRole('button',{name:'Save',exact:true}).click();
+   await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'xrdTest').saved.length)).toBeGreaterThan(0);
+   const text=await page.evaluate(()=>new TextDecoder().decode(Uint8Array.from(Reflect.get(window,'xrdTest').saved)));
+   const saved=JSON.parse(text);
+   expect(saved.datasets).toEqual(p.datasets);
+   expect(saved.calculations).toEqual(p.calculations);
+   expect(saved.schemaVersion).toBe(p.schemaVersion);
+   expect(saved.extensions.apioJointStructurePilotV1.request.phases.map((q:{cif:string})=>q.cif)).toEqual(inputs);
+   expect(saved.extensions.apioJointStructurePilotV1.report.result.status).toBe('supported-local');
+   await page.reload();
+   await page.locator('input[type=file]').first().setInputFiles({name:'Joint control reopened.aph',mimeType:'application/json',buffer:Buffer.from(text)});
+   await installPilotBridge(page);
+   await page.locator('.app-header').getByRole('button',{name:'Mathematics',exact:true}).click();
+   await page.getByLabel('Operation',{exact:true}).selectOption('xrd-fit');
+   await expect(savedPanel).toContainText('Saved structural report');
+   await savedPanel.locator('summary').click();
+   await expect(savedPanel).toContainText('0.018');
+   await expect(savedPanel).toContainText('Not recalculated on opening');
+   expect(calls).toEqual(['fit-joint-structure-v1','export-joint-structure-cif-v1','export-joint-structure-cif-v1']);
+   await savedPanel.getByRole('button',{name:'Save CIF copy for phase 2: Phase 2',exact:true}).click();
+   await expect(savedPanel.getByRole('status')).toContainText('New CIF copy saved: Phase 2');
+   const replay=await page.evaluate(()=>Reflect.get(window,'jointPilotSavedCif')) as {copies:{text:string;sha:string}[];rendererReads:number};
+   expect(replay.copies[0].sha).toBe(request.phases[1].source_sha256);
+   expect(replay.rendererReads).toBe(0);
+   expect(calls.at(-1)).toBe('export-joint-structure-cif-v1');
+  }
+
  });
 }

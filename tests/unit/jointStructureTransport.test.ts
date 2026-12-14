@@ -1,3 +1,6 @@
+import {wireJointStructureCifCopy} from '../../src/features/analysis/xrd/structureCifCopy';
+import {addPairs,createProject,type ProjectDocument} from '../../src/domain/model';
+import {getJointStructureSnapshot,saveJointStructureSnapshot} from '../../src/features/analysis/xrd/jointStructureProject';
 import {describe,expect,it} from 'vitest';
 import {assertJointStructureReport,parseReviewedJointRecipe,wireJointStructureRequest,type JointStructureRequest} from '../../src/features/analysis/xrd/jointStructureTransport';
 
@@ -46,4 +49,56 @@ describe('joint structure transport',()=>{
   expect(()=>assertJointStructureReport(absent,r)).toThrow('XRD_JOINT_STRUCTURE_RESULT');
   expect(()=>assertJointStructureReport({...absent,result:{...absent.result,estimate:null,calculated:null}},r)).not.toThrow();
  });
+});
+
+
+describe('joint structural APH snapshot',()=>{
+ it('round-trips the reviewed recipe and report without changing data or requiring a schema bump',()=>{
+  const r=fixture();
+  const p=addPairs(createProject(),r.x_deg.map((x,i)=>({x,y:r.intensity[i]})),'Control');
+  const id=p.datasets[0].id;
+  const saved=saveJointStructureSnapshot(p,id,r,result(),['First','Second']);
+  expect(saved.datasets).toBe(p.datasets);
+  expect(saved.series).toBe(p.series);
+  expect(saved.calculations).toBe(p.calculations);
+  expect(saved.schemaVersion).toBe(p.schemaVersion);
+  const reopened=JSON.parse(JSON.stringify(saved)) as ProjectDocument;
+  const restored=getJointStructureSnapshot(reopened);
+  expect(restored?.status).toBe('linked');
+  expect(Object.is(restored?.request.fixed_background[0],-0)).toBe(true);
+  expect(restored?.report).toEqual(result());
+  expect(restored?.phaseNames).toEqual(['First','Second']);
+  expect(getJointStructureSnapshot(p)).toBeUndefined();
+  reopened.datasets[0].points[0].y+=1;
+  expect(getJointStructureSnapshot(reopened)?.status).toBe('stale');
+  expect(()=>saveJointStructureSnapshot(reopened,id,r,result(),['First','Second'])).toThrow('XRD_JOINT_RECIPE_SOURCE');
+ });
+ it('does not save a refused result and ignores malformed or mismatched APH records',()=>{
+  const r=fixture();
+  const p=addPairs(createProject(),r.x_deg.map((x,i)=>({x,y:r.intensity[i]})),'Control');
+  const rejected=result();rejected.result.status='not-separated';
+  const refused={...rejected,result:{...rejected.result,estimate:null,calculated:null}};
+  expect(()=>saveJointStructureSnapshot(p,p.datasets[0].id,r,refused,['First','Second'])).toThrow('XRD_JOINT_REPORT_UNSUPPORTED');
+  const clean=saveJointStructureSnapshot(p,p.datasets[0].id,r,result(),['First','Second']);
+  const key='apioJointStructurePilotV1';
+  const raw=clean.extensions[key] as {request:Record<string,unknown>;report:ReturnType<typeof result>};
+  const corrupt={...clean,extensions:{...clean.extensions,[key]:{...raw,request:{...raw.request,sigma:['NaN']}}}};
+  expect(getJointStructureSnapshot(corrupt)).toBeUndefined();
+  const swapped={...clean,extensions:{...clean.extensions,[key]:{...raw,report:{...raw.report,source_sha256:[sourceB,sourceA]}}}};
+  expect(getJointStructureSnapshot(swapped)).toBeUndefined();
+ });
+});
+
+
+it('can authorize one selected reviewed phase without handing the broker a path or estimate',()=>{
+ const r=fixture();
+ const job=wireJointStructureCifCopy(r,result(),1);
+ expect(job).toEqual({action:'export-joint-structure-cif-v1',request:{
+  version:1,phase:1,fit:wireJointStructureRequest(r).request,fit_request_sha256:'d'.repeat(64),
+ }});
+ r.phases[1].cif='changed after snapshot';
+ expect(job.request.fit.phases[1].cif).toBe('data_demo');
+ const bad=result();bad.result.status='active-bound';
+ expect(()=>wireJointStructureCifCopy(fixture(),{...bad,result:{...bad.result,estimate:null,calculated:null}},0))
+  .toThrow('XRD_STRUCTURE_EXPORT_UNSUPPORTED_FIT');
 });

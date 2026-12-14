@@ -25,7 +25,7 @@ jobs:
         shell: pwsh
         run: |
           $env:RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=/build-user --remap-path-prefix=$($PWD.Path)=/apio-graph"
-          pnpm tauri build --ci --bundles nsis -- --locked
+          node node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis '--' '--locked'
       - name: Prepare download and checksum
         id: package
         shell: pwsh

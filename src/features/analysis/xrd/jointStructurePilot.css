@@ -8,3 +8,10 @@
 .xrd-joint-pilot-body > .analysis-note,
 .xrd-joint-pilot-body .xrd-structure-report { margin-block: 0; }
 .xrd-joint-pilot-body .analysis-actions { margin-block: 0; }
+
+.xrd-joint-copy-actions {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+.xrd-joint-copy-actions > button { white-space: normal; height: auto; overflow-wrap: anywhere; }

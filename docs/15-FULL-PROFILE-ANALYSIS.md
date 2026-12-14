@@ -63,7 +63,7 @@ WPD использует фиксированный фон выбранной с
 
 ## Two-phase structural refinement pilot
 
-This read-only desktop preview is a separate, experimental control, not the
+This desktop preview is a separate, experimental control, not the
 ordinary **Refine profile** operation. It fits two nonnegative phase scales,
 one uniform cell-edge multiplier per phase and one symmetry-allowed atomic
 coordinate. Cell angles, edge ratios, wavelength, Voigt widths, reflection
@@ -85,5 +85,15 @@ background or a measurement uncertainty. The synthetic fixture in
 A supported result is local to the specified model and bounds. If the fit is
 ambiguous, weakly separated, at a bound, or fails to stop reliably, the pilot
 does not display fitted values. The observed and predicted curves are only a
-preview. The project and source CIF files are not changed or exported by this
-operation.
+preview. For a supported fit, Save report to project stores the last reviewed
+recipe and result in an undoable APH extension. Reopening does not recompute or
+change the graph or source CIF. A changed or removed source is flagged as stale.
+
+For a supported fit, **Save CIF copy for phase** re-runs the reviewed recipe
+before offering a native Save As dialog, including when started from a current
+saved report. It exports one phase at a time, retaining its symmetry and
+changing only the uniform cell edges and, for the selected refined site, its
+coordinates. Only the explicit numeric scalar CIF subset is supported; files
+outside that subset are refused. The destination must be new: the original
+and any pre-existing file are never replaced. Reopening an APH alone does
+not recompute or export anything.

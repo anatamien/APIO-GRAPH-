@@ -1,12 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (unreleased)
 
-- Import Rigaku RMRSln archives without rewriting the measured grid. Compare archived and replayed peak curves without re-fitting or claiming equivalence to Rigaku.
-- Run fixed-geometry Pawley and Le Bail on larger scans. Report curve stability separately from reflection-area convergence and flag exactly overlapping profiles.
-- Add an approximate Scherrer estimate without instrument correction, alongside the calibrated size/strain workflow.
-- Preview a reviewed experimental two-phase structural fit in the compact XRD panel: one scale per cell and one atomic coordinate, with a held-point check. The preview does not edit the project or source CIF, export a refined structure, or report phase fractions.
+### English
 
+- Import supported Rigaku `.rmrsln` projects and compare archived peak curves with APIO's reconstruction. If the header disagrees with the stored angles or spacing, APIO uses the stored measurements and reports the mismatch.
+- Fit larger powder scans with fixed-geometry Pawley and Le Bail modes. Le Bail reports profile convergence separately from ambiguity in overlapping reflection intensities.
+- Estimate crystallite size with Scherrer. Without an instrument profile, the estimate is marked as uncorrected. Separating size from microstrain requires compatible instrument calibration.
+- Save an experimental two-phase structural report in an APH project or export each phase to a new CIF. Existing files are never replaced. Reopening the APH does not run the fit; edited observations mark the saved report as stale.
+- The pilot adjusts one uniform cell multiplier per phase and one symmetry-allowed atomic coordinate. It is not full Rietveld refinement, phase quantification, or an exact reproduction of Rigaku fitting. See the [full-profile guide](docs/15-FULL-PROFILE-ANALYSIS.md).
+
+### Русский
+
+- Импорт поддерживаемых проектов Rigaku `.rmrsln` и сравнение архивной кривой пиков с ее реконструкцией. При расхождении с заголовком APIO сохраняет фактические точки и показывает предупреждение.
+- Отдельные режимы Pawley и Le Bail для больших дифрактограмм с фиксированной геометрией. В Le Bail сходимость профиля показана отдельно от неоднозначности интенсивностей перекрывающихся отражений.
+- Оценка размера кристаллитов по Шерреру без приборного профиля помечается как оценка без поправки на приборное уширение. Для разделения размера и микродеформации нужна совместимая калибровка.
+- Отчет экспериментального двухфазного уточнения можно сохранить в APH, а каждую фазу выгрузить в новый CIF. Существующие файлы не перезаписываются. При открытии APH расчет сам не запускается; если исходные точки изменились, отчет помечается как устаревший.
+- В двухфазном режиме уточняются один общий масштаб ребер каждой ячейки и одна разрешенная симметрией атомная координата. Это не полный метод Ритвельда, не количественный фазовый анализ и не воспроизведение расчета Rigaku. Подробнее в [описании полнопрофильного анализа](docs/15-FULL-PROFILE-ANALYSIS.md).
 
 ## 1.4.1 — 2026-12-03
 

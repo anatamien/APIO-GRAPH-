@@ -21,3 +21,19 @@ addTranslations({
  'jointPilot.held':['Ошибка на отложенных точках:','Held-point error:'],
  'jointPilot.notSaved':['Только проверка. Проект и исходные CIF не изменены.','Check only. The project and source CIF files are unchanged.'],
 });
+
+addTranslations({
+ 'jointPilot.store':['Сохранить отчет в проекте','Save report to project'],
+ 'jointPilot.replace':['Заменить отчет в проекте','Replace report in project'],
+ 'jointPilot.savedTitle':['Сохраненный структурный отчет','Saved structural report'],
+ 'jointPilot.savedSource':['Набор данных:','Dataset:'],
+ 'jointPilot.savedScope':['Снимок расчета и его настроек. При открытии не пересчитывается.','Snapshot of the result and recipe. Not recalculated on opening.'],
+ 'jointPilot.savedStale':['Исходные точки изменились или удалены. Для нового отчета нужен повторный расчет.','The source observations changed or were removed. Run a new check to make a current report.'],
+});
+
+addTranslations({
+ 'jointPilot.export':['Копия CIF для фазы','Save CIF copy for phase'],
+ 'jointPilot.exporting':['Перепроверяется расчет для копии CIF…','Rechecking the fit for the CIF copy…'],
+ 'jointPilot.exported':['Новая копия CIF сохранена:','New CIF copy saved:'],
+ 'jointPilot.error.XRD_STRUCTURE_EXPORT_UNSUPPORTED':['Этот CIF содержит записи вне поддерживаемого формата копии. Исходник не изменен.','This CIF contains records outside the supported copy format. The original was not changed.'],
+});

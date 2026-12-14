@@ -173,6 +173,9 @@ pub enum WorkerRequest {
     FitStructureV1 {
         request: structure_fit_wire::Request,
     },
+    ExportJointStructureCifV1 {
+        request: joint_structure_wire::ExportRequest,
+    },
     ExportStructureFitCifV1 {
         request: structure_fit_wire::export_cif::Request,
     },
@@ -762,6 +765,12 @@ pub fn serve() -> Result<()> {
             }
             WorkerRequest::FitStructureV1 { request } => {
                 serde_json::to_vec(&structure_fit_wire::calculate(request, |stage| {
+                    println!("P{stage}");
+                    let _ = std::io::stdout().flush();
+                })?)?
+            }
+            WorkerRequest::ExportJointStructureCifV1 { request } => {
+                serde_json::to_vec(&joint_structure_wire::export(request, |stage| {
                     println!("P{stage}");
                     let _ = std::io::stdout().flush();
                 })?)?

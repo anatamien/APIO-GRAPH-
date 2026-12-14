@@ -63,9 +63,7 @@ impl XrdStore {
             .as_ref()
             .filter(|j| j.id == id)
             .ok_or("XRD_SESSION_MISSING")?;
-        if !job.cif_export {
-            return Err("XRD_CIF_SAVE_WRONG_JOB".into());
-        }
+        let method = job.cif_export.ok_or("XRD_CIF_SAVE_WRONG_JOB")?;
         let mut state = job.state.lock().map_err(|_| "XRD_LOCK")?;
         if state.status != "done" {
             return Err("XRD_NOT_READY".into());
@@ -82,7 +80,7 @@ impl XrdStore {
             return Err("XRD_STRUCTURE_FIT_STALE".into());
         }
         if output.version != 1
-            || output.method != "fixed-profile-structure-fit-cif-v1"
+            || output.method != method
             || !sha256_is_hex(&output.fit.source_sha256)
             || !sha256_is_hex(&output.fit.operation_sha256)
             || output.cif.is_empty()

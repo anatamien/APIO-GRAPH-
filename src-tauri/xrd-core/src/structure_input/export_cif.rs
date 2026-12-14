@@ -65,6 +65,20 @@ impl ExplicitStructure {
         operation_sha256: &str,
         edits: &[SiteEdit],
     ) -> Result<String> {
+        self.export_scaled_cif_v1(text, source_sha256, operation_sha256, edits, 1.)
+    }
+
+    /// Internal pilot only: a uniform edge change preserves cell ratios and
+    /// symmetry. Reopen the result and verify the exact target model.
+    pub(crate) fn export_scaled_cif_v1(
+        &self,
+        text: &str,
+        source_sha256: &str,
+        operation_sha256: &str,
+        edits: &[SiteEdit],
+        dilation: f64,
+    ) -> Result<String> {
+        ensure!((0.98..=1.02).contains(&dilation), UNSUPPORTED);
         ensure!(text.len() <= MAX_CIF_BYTES, "XRD_STRUCTURE_INPUT_LIMIT");
         ensure!(
             format!("{:x}", Sha256::digest(text)) == self.source_sha256()
@@ -116,15 +130,22 @@ impl ExplicitStructure {
                 Ok(())
             },
         )?;
-        let out = self.rewrite(text, &sites)?;
-        ensure!(!edits.is_empty() || out == text, DIFFERENT);
+        let mut cell = self.parsed.cell;
+        cell.a *= dilation;
+        cell.b *= dilation;
+        cell.c *= dilation;
+        let out = self.rewrite(text, &sites, [cell.a, cell.b, cell.c])?;
+        ensure!(
+            !edits.is_empty() || dilation != 1. || out == text,
+            DIFFERENT
+        );
         let reopened = Self::read(&out).context(DIFFERENT)?;
         let r = &reopened.parsed;
         ensure!(
             r.diagnostics.is_empty()
                 && r.sites == sites
                 && r.name == self.parsed.name
-                && r.cell == self.parsed.cell
+                && r.cell == cell
                 && r.operations == self.parsed.operations
                 && reopened.operation_sha256() == operation_sha256
                 && reopened.operation_tag() == self.operation_tag(),
@@ -136,7 +157,7 @@ impl ExplicitStructure {
         Ok(out)
     }
 
-    fn rewrite(&self, text: &str, sites: &[Site]) -> Result<String> {
+    fn rewrite(&self, text: &str, sites: &[Site], edges: [f64; 3]) -> Result<String> {
         valid_lines(text)?;
         let mut w = CopyWords {
             tail: text,
@@ -153,16 +174,16 @@ impl ExplicitStructure {
             UNSUPPORTED
         );
         let c = self.parsed.cell;
-        for (tag, value) in [
-            ("_cell_length_a", c.a),
-            ("_cell_length_b", c.b),
-            ("_cell_length_c", c.c),
-            ("_cell_angle_alpha", c.alpha),
-            ("_cell_angle_beta", c.beta),
-            ("_cell_angle_gamma", c.gamma),
+        for (tag, value, target) in [
+            ("_cell_length_a", c.a, edges[0]),
+            ("_cell_length_b", c.b, edges[1]),
+            ("_cell_length_c", c.c, edges[2]),
+            ("_cell_angle_alpha", c.alpha, c.alpha),
+            ("_cell_angle_beta", c.beta, c.beta),
+            ("_cell_angle_gamma", c.gamma, c.gamma),
         ] {
             w.expect(tag)?;
-            w.number(value, value)?;
+            w.number(value, target)?;
         }
         let mut atoms = false;
         let mut symmetry = false;

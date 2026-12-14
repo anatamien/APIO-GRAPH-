@@ -35,7 +35,8 @@ import {captureStructuralMode,changeXrdMethod,type StructuralModeSnapshot,type X
 import type {XrdDecompositionSettings,XrdRadiationLine} from './types';
 import {SpectrumControls} from './SpectrumControls';
 import {StructureInspection,useStructureInspection} from './StructureInspection';
-import {JointStructurePilot} from './JointStructurePilot';
+import {JointStructurePilot,SavedJointStructureReport} from './JointStructurePilot';
+import {getJointStructureSnapshot,saveJointStructureSnapshot} from './jointStructureProject';
 import {clearRadiationLines} from './spectrum';
 import './spectrumPanelTranslations';
 type Preview={result:XrdResult;snapshot:ProjectDocument;sourceId:string;parameters:XrdParameters};
@@ -46,6 +47,7 @@ export function XrdPanel({project:p,t,onChange,onClose,sourceSeriesId,calculatio
  const cifInspection=useStructureInspection(params.phases),inspectionPending=parameterInspectionPending||cifInspection.pending;
  const [importBusy,setImportBusy]=useState(false);
  const [pilotBusy,setPilotBusy]=useState(false);
+ const storedJoint=useMemo(()=>getJointStructureSnapshot(p),[p]);
  const [rmrsDraftId,setRmrsDraftId]=useState<string>();
  const [independent,setIndependent]=useState(initial?.settings.anchors?.independent_of_profile??false);
  const methodHistory=useRef<{structural?:StructuralModeSnapshot;decomposition?:XrdDecompositionSettings}>({});
@@ -154,7 +156,13 @@ export function XrdPanel({project:p,t,onChange,onClose,sourceSeriesId,calculatio
   <details className="control-section"><summary>{t('xrd.advanced')}</summary><NumberField label={t('xrd.cellRange')} value={s.cell_range*100} min={0} max={50} onChange={v=>patch({cell_range:v/100})}/><NumberField label={t('xrd.zero')} value={s.zero_range} min={0} max={1} onChange={zero_range=>patch({zero_range})}/><Check label={t('xrd.layered')} value={s.layered} onChange={layered=>patch({layered})}/>{!params.calibrationId&&<><Check label={t('xrd.instrument')} value={!!s.instrument} onChange={v=>patch({instrument:v?[0,0,0]:null})}/>{s.instrument&&(['U','V','W'] as const).map((key,i)=><NumberField key={key} label={key} value={s.instrument![i]} onChange={v=>patch({instrument:s.instrument!.map((n,j)=>j===i?v:n) as [number,number,number]})}/>)}</>}<p className="analysis-note">{t(s.profile_model==='fcj-voigt'?'fcj.intrinsicHint':s.profile_model==='split-voigt'?'xrd.instrumentSplitHint':'xrd.instrumentHint')}</p></details>
   {!editing&&!archiveOnly&&!s.decomposition&&source&&params.phases.length===2&&<JointStructurePilot
    points={source.points} phases={params.phases} wavelength={s.wavelength} ready={native&&confirmed&&s.wavelength>0&&!s.radiation_lines&&!(s.wavelength2!==null&&s.ratio>0)}
-   disabled={busy||importBusy||inspectionPending} onBusy={setPilotBusy} t={t}/>}
+   disabled={busy||importBusy||inspectionPending} onBusy={setPilotBusy} hasSaved={!!storedJoint}
+   onStore={(request,report)=>onChange(t('jointPilot.store'),current=>{
+    if(current.project.id!==p.project.id)throw new Error('XRD_JOINT_RECIPE_SOURCE');
+    return saveJointStructureSnapshot(current,source.id,request,report,[params.phases[0].name,params.phases[1].name]);
+   })} t={t}/>}
+  {!editing&&storedJoint&&<SavedJointStructureReport snapshot={storedJoint}
+   sourceName={p.datasets.find(d=>d.id===storedJoint.sourceDatasetId)?.name} native={native} disabled={busy||importBusy||inspectionPending} onBusy={setPilotBusy} t={t}/>}
   <details className="control-section" open={!!params.refinement}><summary>{t('xrd.parameterControl')}</summary><fieldset className="xrd-control-toggle" disabled={hasExclusions||!!s.profile_model}><Check label={t('xrd.controlParameters')} value={!!params.refinement} onChange={enabled=>setParams(q=>{const next={...q};if(enabled)next.refinement=initialRefinement();else delete next.refinement;return next})}/></fieldset>{hasExclusions&&<p className="analysis-note">{t('xrd.exclusionRequiresControl')}</p>}{params.refinement&&<RefinementControls phases={params.phases} settings={params.settings} recipe={params.refinement} onChange={refinement=>setParams(q=>({...q,refinement}))} onReady={setInspectionReady} onInspecting={setInspectionPending} busy={busy||importBusy||cifInspection.pending} t={t}/>}</details>
   <Check label={t('xrd.wpd')} value={s.wpd} onChange={wpd=>patch({wpd})}/><ContextHelp label={t('uiMethodHelp')}>{t('xrd.wpdHint')} {t(s.profile_model==='fcj-voigt'?'fcj.intrinsicHint':s.profile_model==='split-voigt'?'xrd.instrumentSplitHint':'xrd.instrumentHint')}</ContextHelp>
 

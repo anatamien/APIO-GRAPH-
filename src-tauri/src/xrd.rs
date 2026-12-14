@@ -20,7 +20,7 @@ struct Store {
 }
 struct Job {
     id: String,
-    cif_export: bool,
+    cif_export: Option<&'static str>,
     child: Arc<Mutex<Child>>,
     state: Arc<Mutex<Status>>,
     started: Instant,
@@ -62,10 +62,15 @@ impl XrdStore {
         if let apio_xrd::WorkerRequest::CalibrateWidths { request: r } = &request {
             apio_xrd::calibration::validate(r).map_err(|e| e.to_string())?;
         }
-        let cif_export = matches!(
-            &request,
-            apio_xrd::WorkerRequest::ExportStructureFitCifV1 { .. }
-        );
+        let cif_export = match &request {
+            apio_xrd::WorkerRequest::ExportStructureFitCifV1 { .. } => {
+                Some("fixed-profile-structure-fit-cif-v1")
+            }
+            apio_xrd::WorkerRequest::ExportJointStructureCifV1 { .. } => {
+                Some("joint-structure-fit-cif-v1")
+            }
+            _ => None,
+        };
         let bytes = serde_json::to_vec(&request).map_err(|_| "XRD_REQUEST_INVALID")?;
         if bytes.len() > apio_xrd::MAX_INPUT {
             return Err("XRD_REQUEST_TOO_LARGE".into());
@@ -73,9 +78,14 @@ impl XrdStore {
         self.start_worker(id, bytes, cif_export)
     }
     fn start_bytes(&self, id: String, bytes: Vec<u8>) -> Result<(), String> {
-        self.start_worker(id, bytes, false)
+        self.start_worker(id, bytes, None)
     }
-    fn start_worker(&self, id: String, bytes: Vec<u8>, cif_export: bool) -> Result<(), String> {
+    fn start_worker(
+        &self,
+        id: String,
+        bytes: Vec<u8>,
+        cif_export: Option<&'static str>,
+    ) -> Result<(), String> {
         if id.is_empty()
             || id.len() > 128
             || !id
@@ -298,7 +308,7 @@ impl XrdStore {
             .as_mut()
             .filter(|j| j.id == request_id)
             .ok_or("XRD_SESSION_MISSING")?;
-        if job.cif_export {
+        if job.cif_export.is_some() {
             return Err("XRD_CIF_SAVE_ONLY".into());
         }
         let mut state = job.state.lock().map_err(|_| "XRD_LOCK")?;
@@ -866,6 +876,91 @@ mod tests {
         );
         assert_eq!(original["center_span_deg"], nudged["center_span_deg"]);
         assert_ne!(original["catalog_sha256"], nudged["catalog_sha256"]);
+    }
+
+    #[test]
+    #[ignore = "requires APIO_XRD_WORKER_EXE and generated APIO_JOINT_CIF_BROKER_FIXTURE"]
+    fn real_joint_cif_broker_preserves_both_original_paths_and_returns_receipts() {
+        use serde_json::{json, Value};
+        use sha2::{Digest, Sha256};
+        let fixture =
+            std::env::var_os("APIO_JOINT_CIF_BROKER_FIXTURE").expect("synthetic two-phase fixture");
+        assert!(std::env::var_os("APIO_XRD_WORKER_EXE").is_some());
+        let input: Value = serde_json::from_slice(&std::fs::read(fixture).unwrap()).unwrap();
+        let store = XrdStore::default();
+        let start = |id: &str, request: &Value| {
+            store
+                .start(id.into(), serde_json::from_value(request.clone()).unwrap())
+                .unwrap();
+            assert_eq!(ready(&store), "done");
+        };
+        start("joint-preview", &input);
+        let report: Value =
+            serde_json::from_slice(&store.take_renderer_result("joint-preview").unwrap()).unwrap();
+        assert_eq!(report["result"]["status"], "supported-local");
+        let fit_request_sha = report["request_sha256"].as_str().unwrap();
+        assert_eq!(
+            store
+                .begin_cif_save("joint-preview", fit_request_sha)
+                .err()
+                .as_deref(),
+            Some("XRD_CIF_SAVE_WRONG_JOB")
+        );
+        store.cancel("joint-preview").unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let original: [&str; 2] =
+            std::array::from_fn(|i| input["request"]["phases"][i]["cif"].as_str().unwrap());
+        let paths = [
+            dir.path().join("original1.cif"),
+            dir.path().join("original2.cif"),
+        ];
+        for i in 0..2 {
+            std::fs::write(&paths[i], original[i]).unwrap();
+        }
+        let alias = dir.path().join("alias.cif");
+        std::fs::hard_link(&paths[0], &alias).unwrap();
+        for phase in 0..2 {
+            let export = json!({"action":"export-joint-structure-cif-v1","request":{
+                "version":1,"fit":input["request"],"fit_request_sha256":fit_request_sha,"phase":phase
+            }});
+            let id = format!("joint-export-{phase}");
+            start(&id, &export);
+            assert_eq!(
+                store.take_renderer_result(&id).err().as_deref(),
+                Some("XRD_CIF_SAVE_ONLY")
+            );
+            for existing in paths.iter().chain(std::iter::once(&alias)) {
+                let ticket = store.begin_cif_save(&id, fit_request_sha).unwrap();
+                assert!(store.finish_cif_save(ticket, existing).is_err());
+            }
+            let copy = dir.path().join(format!("copy-{phase}.cif"));
+            let ticket = store.begin_cif_save(&id, fit_request_sha).unwrap();
+            let receipt = store.finish_cif_save(ticket, &copy).unwrap();
+            let bytes = std::fs::read(&copy).unwrap();
+            assert_eq!(
+                receipt.source_sha256,
+                format!("{:x}", Sha256::digest(original[phase]))
+            );
+            assert_eq!(
+                receipt.output_sha256,
+                format!("{:x}", Sha256::digest(&bytes))
+            );
+            assert_eq!(receipt.fit_request_sha256, fit_request_sha);
+            assert_ne!(bytes, original[phase].as_bytes());
+            assert!(apio_xrd::structure_input::ExplicitStructure::read(
+                std::str::from_utf8(&bytes).unwrap()
+            )
+            .is_ok());
+            let ticket = store.begin_cif_save(&id, fit_request_sha).unwrap();
+            assert!(store.finish_cif_save(ticket, &copy).is_err());
+            assert_eq!(std::fs::read(copy).unwrap(), bytes);
+            for i in 0..2 {
+                assert_eq!(std::fs::read(&paths[i]).unwrap(), original[i].as_bytes());
+            }
+            assert_eq!(std::fs::read(&alias).unwrap(), original[0].as_bytes());
+            store.cancel(&id).unwrap();
+        }
     }
 
     #[test]

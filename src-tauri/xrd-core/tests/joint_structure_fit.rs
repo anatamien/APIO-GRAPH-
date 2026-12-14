@@ -212,6 +212,48 @@ fn fits_two_cells_and_one_coordinate_on_training_only() {
     let missing = worker(&request(&absent)).unwrap();
     assert!(missing["result"]["estimate"].is_null());
     assert!(missing["result"]["calculated"].is_null());
+    let export = |fit: &serde_json::Value, sha: &serde_json::Value, phase| {
+        serde_json::json!({
+            "action":"export-joint-structure-cif-v1",
+            "request":{"version":1,"fit":fit["request"],"fit_request_sha256":sha,"phase":phase}
+        })
+    };
+    for i in [0, 1] {
+        let c = worker(&export(&request(&observed), &wire["request_sha256"], i)).unwrap();
+        assert_eq!(c["method"], "joint-structure-fit-cif-v1");
+        assert_eq!(c["fit"]["source_sha256"], wire["source_sha256"][i]);
+        assert_eq!(c["fit"]["operation_sha256"], wire["operation_sha256"][i]);
+        let text = c["cif"].as_str().unwrap();
+        let copied = ExplicitStructure::read(text).unwrap();
+        let original = [a.source, b.source][i];
+        let base = original.structure().cell;
+        let expected = wire["result"]["estimate"]["dilation"][i].as_f64().unwrap();
+        for (old, new) in [base.a, base.b, base.c].into_iter().zip([
+            copied.structure().cell.a,
+            copied.structure().cell.b,
+            copied.structure().cell.c,
+        ]) {
+            assert!((new - old * expected).abs() < 2e-14);
+        }
+        assert_eq!(copied.operation_sha256(), original.operation_sha256());
+        assert_eq!(copied.structure().sites[0], original.structure().sites[0]);
+        if i == 0 {
+            assert!((copied.structure().sites[1].position[0] - 0.235).abs() < 2e-6);
+        }
+        use sha2::{Digest, Sha256};
+        assert_eq!(c["output_sha256"], format!("{:x}", Sha256::digest(text)));
+    }
+    assert!(worker(&export(&request(&observed), &wire["request_sha256"], 2)).is_err());
+    assert!(
+        worker(&export(&request(&perturbed), &wire["request_sha256"], 0))
+            .unwrap_err()
+            .contains("XRD_STRUCTURE_FIT_STALE")
+    );
+    assert!(
+        worker(&export(&request(&absent), &missing["request_sha256"], 0))
+            .unwrap_err()
+            .contains("XRD_STRUCTURE_EXPORT_UNSUPPORTED_FIT")
+    );
 }
 
 fn worker(req: &serde_json::Value) -> Result<serde_json::Value, String> {

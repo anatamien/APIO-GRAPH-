@@ -17,13 +17,13 @@ import {
  assertCatalogBoundStructureFitReport,wireCatalogBoundStructureFitRequest,type CatalogBoundStructureFitReport,
 } from './structureTransport';
 import {
- CIF_COPY_ACTION,saveLiveStructureCif,wireStructureCifCopy,type StructureCifCopyJob,type StructureCifCopyReceipt,
+ CIF_COPY_ACTION,JOINT_CIF_COPY_ACTION,saveLiveStructureCif,wireJointStructureCifCopy,wireStructureCifCopy,type StructureCifCopyJob,type StructureCifCopyReceipt,
 } from './structureCifCopy';
 import {
  assertStructureCatalogSummary,wireStructureCatalogRequest,type StructureCatalogSummary,
  assertFixedAdpStructureCatalogSummary,wireFixedAdpStructureCatalogRequest,type FixedAdpStructureCatalogSummary,
 } from './structureCatalogTransport';
-import {assertJointStructureReport,wireJointStructureRequest,type JointStructureReport} from './jointStructureTransport';
+import {assertJointStructureReport,wireJointStructureRequest,type JointStructureReport,type JointStructureRequest} from './jointStructureTransport';
 import {readVestaPreviewReport,wireVestaPreviewRequest,type VestaPreviewReport} from './vestaPreviewTransport';
 export const nativeXrdAvailable=()=>isTauri();
 type WorkerResult=XrdResult|ImportedXrdScan[]|XrdParameterSpec[]|CalibrationResult|RmrslnProject|ArchiveReplay|BroadeningResult
@@ -96,7 +96,7 @@ export class XrdClient {
   this.cancel();if(!nativeXrdAvailable())throw new Error('XRD_NATIVE_REQUIRED');
   // Untyped callers must not route a native-only export through xrd_result.
   const action:string=input.action;
-  if(action===CIF_COPY_ACTION)throw new Error('XRD_CIF_SAVE_REQUIRED');
+  if(action===CIF_COPY_ACTION||action===JOINT_CIF_COPY_ACTION)throw new Error('XRD_CIF_SAVE_REQUIRED');
   const request=input.action==='preview-vesta-operations-v1'||input.action==='inspect-structure-v1'||input.action==='fit-structure-v1'
    ||input.action==='inspect-structure-fixed-adp-v1'||input.action==='fit-structure-fixed-adp-v1'||input.action==='fit-structure-fixed-adp-catalog-v1'
    ||input.action==='fit-joint-structure-v1'||input.action==='summarize-structure-catalog-v1'||input.action==='summarize-structure-catalog-fixed-adp-v1'?structuredClone(input):input;
@@ -111,6 +111,11 @@ export class XrdClient {
   const job=wireStructureCifCopy(fit,report);
   return this.withWorker(job,progress,active=>saveLiveStructureCif(job,active.id,active.controller.signal));
  }
+ async saveJointStructureCifCopy(fit:JointStructureRequest,report:JointStructureReport,phase:0|1,progress?:(stage:string)=>void):Promise<StructureCifCopyReceipt|null>{
+  this.cancel();if(!nativeXrdAvailable())throw new Error('XRD_NATIVE_REQUIRED');
+  const job=wireJointStructureCifCopy(fit,report,phase);
+  return this.withWorker(job,progress,active=>saveLiveStructureCif(job,active.id,active.controller.signal));
+ }
  private async withWorker<T>(request:XrdRequest|StructureCifCopyJob,progress:((stage:string)=>void)|undefined,
   consume:(active:Active,check:()=>void)=>Promise<T>):Promise<T>{
   const active:Active={id:crypto.randomUUID(),controller:new AbortController()};this.active=active;
@@ -119,15 +124,16 @@ export class XrdClient {
   let value:T;
   try{
    if(request.action==='rmrsln-preview-v1')validateArchiveReplayRequest(request.request);
-   const wire=request.action===CIF_COPY_ACTION?request:request.action==='rmrsln'||request.action==='rmrsln-preview-v1'?null:wireRequest(request);
+   const wire=request.action===CIF_COPY_ACTION||request.action===JOINT_CIF_COPY_ACTION?request:request.action==='rmrsln'||request.action==='rmrsln-preview-v1'?null:wireRequest(request);
    const reviewed=request.action===CIF_COPY_ACTION||request.action==='fit-structure-fixed-adp-catalog-v1'?request.request.fit
      :request.action==='fit-structure-fixed-adp-v1'||request.action==='summarize-structure-catalog-fixed-adp-v1'?request.request:null;
    if(reviewed){
     const sha=await resourceHash(new TextEncoder().encode(reviewed.cif));check();
     if(sha!==reviewed.source_sha256)throw new Error('XRD_STRUCTURE_STALE');
    }
-   if(request.action==='fit-joint-structure-v1'){
-    for(const phase of request.request.phases){
+   if(request.action==='fit-joint-structure-v1'||request.action===JOINT_CIF_COPY_ACTION){
+    const phases=request.action===JOINT_CIF_COPY_ACTION?request.request.fit.phases:request.request.phases;
+    for(const phase of phases){
      const sha=await resourceHash(new TextEncoder().encode(phase.cif));check();
      if(sha!==phase.source_sha256)throw new Error('XRD_STRUCTURE_STALE');
     }
@@ -153,7 +159,7 @@ export class XrdClient {
    value=await consume(active,check);
   }catch(error){
    check();
-   if(request.action===CIF_COPY_ACTION&&typeof error==='string')throw new Error(error);
+   if((request.action===CIF_COPY_ACTION||request.action===JOINT_CIF_COPY_ACTION)&&typeof error==='string')throw new Error(error);
    throw error;
   }finally{active.worker?.terminate();await release(active);if(this.active===active)this.active=undefined;}
   check();return value;
