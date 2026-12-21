@@ -1,0 +1,135 @@
+import {test, expect} from '@playwright/test';
+import {xrdFixture,syntheticCif} from '../fixtures/xrd';
+import {installXrdBridge} from '../fixtures/xrdBridge';
+
+test('Mathematics opens focused and exposes compact diffraction setup', async ({page},info) => {
+  await page.addInitScript(() => localStorage.setItem('apio.settings', JSON.stringify({language:'en'})));
+  await page.setViewportSize({width:520,height:360});
+  await page.goto('/');
+  const {project}=xrdFixture();
+  await page.locator('input[type=file]').setInputFiles({name:'Synthetic.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  await page.getByRole('button',{name:'Mathematics',exact:true}).click();
+  const operation=page.getByLabel('Operation',{exact:true});
+  await expect(operation).toBeFocused();
+  await expect(operation.locator('optgroup[label="X-ray diffraction (XRD)"] option')).toHaveCount(3);
+  await page.getByRole('button',{name:'X-ray diffraction (XRD)',exact:true}).click();
+  await expect(operation).toBeFocused();
+  await expect(operation).toHaveValue('xrd-fit');
+  const panel=page.locator('.xrd-panel');
+  const assignment=panel.getByLabel('Confirm 2θ / intensity assignment',{exact:true});
+  await expect(assignment).toBeInViewport();
+  await expect(assignment).not.toBeChecked();
+  await expect(panel.getByRole('button',{name:/Add CIF/})).toBeInViewport();
+  await expect(panel.getByLabel('Source series',{exact:true})).not.toHaveValue('');
+  await expect(panel.getByRole('button',{name:'Refine profile',exact:true})).toBeDisabled();
+  const importScan=panel.getByRole('button',{name:/Open TXT \/ RASX/});
+  await expect(importScan).toBeVisible();
+  const method=panel.getByLabel('Analysis method',{exact:true});
+  await expect(method).toHaveValue('structural');
+  const importButton=await importScan.elementHandle();
+  expect(await method.evaluate((el,button)=>!!(el.compareDocumentPosition(button!) & Node.DOCUMENT_POSITION_FOLLOWING),importButton)).toBe(true);
+  await page.screenshot({path:info.outputPath('compact-xrd.png')});
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Mathematics',exact:true})).toBeFocused();
+});
+
+for(const language of ['en','ru'] as const) test(`Mathematics search finds common terms in ${language}`,async({page})=>{
+  await page.addInitScript(language=>localStorage.setItem('apio.settings',JSON.stringify({language})),language);
+  await page.goto('/');
+  const {project}=xrdFixture();
+  await page.locator('input[type=file]').setInputFiles({name:'Synthetic.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  const en=language==='en';
+  await page.getByRole('button',{name:en?'Mathematics':'Математика',exact:true}).click();
+  const panel=page.locator('.analysis-panel');
+  await panel.getByRole('button',{name:en?'Panel actions':/Действия панели/i}).click();
+  const query=panel.getByRole('searchbox');
+  for(const term of (en?['smoothing','background','Rietveld']:['сглаживание','фон','Ритвельд'])){
+    await query.fill(term);
+    await expect(panel.locator('.operation-matches button').first()).toBeVisible();
+  }
+  await panel.locator('.operation-matches button').first().click();
+  await expect(page.locator('.xrd-panel .analysis-operation')).toHaveValue('xrd-fit');
+});
+
+for(const language of ['en','ru'] as const) test(`large UI keeps required CIF action above the fold in ${language}`,async({page},info)=>{
+  await page.addInitScript(language=>localStorage.setItem('apio.settings',JSON.stringify({language,largeUI:true})),language);
+  await page.setViewportSize({width:520,height:360});
+  await page.goto('/');
+  const {project}=xrdFixture();
+  await page.locator('input[type=file]').setInputFiles({name:'Synthetic.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  const en=language==='en';
+  await page.getByRole('button',{name:en?'Mathematics':'Математика',exact:true}).click();
+  await page.locator('.analysis-operation').selectOption('xrd-fit');
+  const panel=page.locator('.xrd-panel'),body=panel.locator('.panel-body');
+  const source=panel.getByRole('combobox').nth(1),confirm=panel.getByRole('checkbox').first();
+  const add=panel.getByRole('button',{name:en?/Add CIF/:/Добавить CIF/});
+  await expect(source).toBeInViewport({ratio:1});
+  await expect(confirm).toBeInViewport({ratio:1});
+  await expect(add).toBeInViewport({ratio:1});
+  expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({path:info.outputPath(`large-${language}.png`)});
+  const picker=page.waitForEvent('filechooser');
+  await add.click();
+  await (await picker).setFiles({name:'Synthetic.cif',mimeType:'text/plain',buffer:Buffer.from(syntheticCif)});
+  await expect(panel.getByText('1. Synthetic',{exact:true})).toBeVisible();
+  const added=panel.locator('[aria-live=polite]').getByText(en?'CIF files added: 1':'CIF добавлено: 1',{exact:true});
+  await expect(added).toBeAttached();
+  const counter=panel.getByTitle(en?'CIF files added':'CIF добавлено',{exact:true});
+  await expect(counter).toHaveText('1');
+  await expect(counter).toBeInViewport({ratio:1});
+  await expect(confirm).toBeInViewport({ratio:1});
+  await expect(add).toBeInViewport({ratio:1});
+  expect(await body.evaluate(el=>el.scrollTop)).toBe(0);
+});
+
+test('inverted XRD interval explains the blocked fit and recovers when corrected',async({page},info)=>{
+  await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',largeUI:true})));
+  await page.setViewportSize({width:520,height:360});
+  await page.goto('/');
+  const {project}=xrdFixture();
+  await page.locator('input[type=file]').setInputFiles({name:'Synthetic.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  await installXrdBridge(page);
+  await page.getByRole('button',{name:'Mathematics',exact:true}).click();
+  await page.locator('.analysis-operation').selectOption('xrd-fit');
+  const panel=page.locator('.xrd-panel'),run=panel.getByRole('button',{name:'Refine profile',exact:true});
+  await panel.locator('input[accept=".cif"]').setInputFiles({name:'Synthetic.cif',mimeType:'text/plain',buffer:Buffer.from(syntheticCif)});
+  await panel.getByRole('spinbutton',{name:/^Wavelength/}).first().fill('1.5406');
+  await panel.getByRole('checkbox').first().check();
+  await expect(run).toBeEnabled();
+  const start=panel.getByRole('spinbutton',{name:/^From 2/}),end=panel.getByRole('spinbutton',{name:/^To 2/});
+  await start.fill('80');await start.press('Tab');
+  await end.fill('10');await end.press('Tab');
+  await page.screenshot({path:info.outputPath('inverted-range.png')});
+  await expect(run).toBeDisabled();
+  await expect(panel.getByText('The start angle must be less than the end angle.',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>Reflect.get(window,'xrdTest').requests.filter((request:{action:string})=>request.action==='fit'))).toEqual([]);
+  await end.fill('100');await end.press('Tab');
+  await expect(run).toBeEnabled();
+  await expect(panel.getByText('The start angle must be less than the end angle.',{exact:true})).toHaveCount(0);
+});
+
+test('closing a diffraction panel asks before discarding added CIF files',async({page},info)=>{
+  await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',largeUI:true})));
+  await page.setViewportSize({width:520,height:360});
+  await page.goto('/');
+  const {project}=xrdFixture();
+  await page.locator('input[type=file]').setInputFiles({name:'Synthetic.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  const math=page.getByRole('button',{name:'Mathematics',exact:true});
+  await math.click();await page.locator('.analysis-operation').selectOption('xrd-fit');
+  const panel=page.locator('.xrd-panel'),close=panel.getByRole('button',{name:'Close',exact:true});
+  await panel.getByLabel('Add CIF…',{exact:true}).setInputFiles({name:'Synthetic.cif',mimeType:'text/plain',buffer:Buffer.from(syntheticCif)});
+  await expect(panel.getByText('1. Synthetic',{exact:true})).toBeVisible();
+  await close.click();
+  const decision=page.getByRole('dialog',{name:'Close and discard the current diffraction setup?'});
+  const keep=decision.getByRole('button',{name:'Keep editing',exact:true});
+  await expect(keep).toBeFocused();
+  await page.screenshot({path:info.outputPath('keep-xrd-setup.png')});
+  await keep.press('Escape');
+  await expect(close).toBeFocused();
+  await expect(panel.getByText('1. Synthetic',{exact:true})).toBeVisible();
+  await close.press('Escape');
+  await expect(decision).toBeVisible();
+  await decision.getByRole('button',{name:'Discard setup',exact:true}).click();
+  await expect(panel).toHaveCount(0);
+  await expect(math).toBeFocused();
+});

@@ -1,3 +1,5 @@
+import './chartPanelLayout.css';
+import {dashArray} from '../chart/ChartScene';
 import {PlotTypeEditor} from './PlotTypeEditor';
 import {ScientificStyleEditor} from './ScientificStyleEditor';
 import {UncertaintyEditor} from './UncertaintyEditor';
@@ -12,15 +14,16 @@ import {removeDataNode} from '../../domain/dependencies';
 import './seriesLineStyle.css';
 addTranslations({seriesLineStyle:['Тип линии','Line style'],seriesSolidAction:['Сделать сплошной','Make solid'],seriesPatternHint:['Это узор линии, а не маркеры точек.','This is a line pattern, not point markers.']});
 addTranslations({graphProperties:['Свойства графика','Graph properties'],currentSeries:['Текущая серия','Current series'],displayGroup:['Отображение','Display'],lineGroup:['Линия','Line'],markerGroup:['Маркеры','Markers'],advancedGroup:['Дополнительные свойства','Advanced properties'],modeLine:['Линия','Line'],modePoints:['Точки','Points'],modeBoth:['Оба','Both'],showPoints:['Показывать точки','Show points']});
+addTranslations({seriesLineStyle:['Тип линии','Line style']});
 addTranslations({uiSourceDetails:['Сведения об источнике','Source details']});
-addTranslations({chooseSeries:['Выберите серию','Choose a series'],seriesUnavailable:['Результат недоступен:','Result unavailable:'],seriesOutdated:['нужен перерасчёт','recalculation required'],seriesInvalid:['ошибка расчёта','calculation error'],seriesColorHint:['Цвет линии и контура маркеров. Заливка настраивается ниже.','Line and marker outline color. Set the fill below.']});
+addTranslations({chooseSeries:['Выберите серию','Choose a series'],seriesUnavailable:['Результат недоступен:','Result unavailable:'],seriesOutdated:['нужен перерасчёт','recalculation required'],seriesInvalid:['ошибка расчёта','calculation error'],seriesColorHint:['Контур в цвет линии меняется вместе с ней. Другой цвет контура сохраняется.','Matching marker outlines follow the line color. Custom outlines stay unchanged.']});
 export function SeriesPanel({project:p,t,onSelect,onClose,onChange,selectedId,onObjects,onDataResults,onHistogram}:{project:ProjectDocument;t:T;onSelect:(id:string)=>void;onClose:()=>void;onChange:(label:string,fn:(p:ProjectDocument)=>ProjectDocument)=>void;selectedId?:string;onObjects?:()=>void;onDataResults?:()=>void;onHistogram?:(source:string,calculationId?:string)=>void}){
  const s=p.series.find(s=>s.id===selectedId);
  useEffect(()=>{if(selectedId===undefined&&p.series[0])onSelect(p.series[0].id)},[selectedId,p.series,onSelect]);
  const update=(patch:Partial<Series>)=>{if(s)onChange('SetSeriesStyle',q=>({...q,series:q.series.map(a=>a.id===s.id?{...a,...patch}:a)}))};
  const markers=!!s&&effectiveMarkers(p,s);
  const calculation=p.calculations.find(calc=>calc.resultDatasetId===s?.datasetId);
- return <Panel title={t('graphProperties')} className="inspector graph-properties" t={t} onClose={onClose}>
+ return <Panel keepDockOnCollapse title={t('graphProperties')} className="inspector graph-properties" t={t} onClose={onClose}>
   {onDataResults&&<button className="object-list-button" onClick={onDataResults}>{t('data.results')}</button>}
   {onObjects&&<button className="object-list-button" aria-label={t('graphObjects')} onClick={onObjects} title={t('graphObjects')}><Shapes size={17}/>{t('graphObjects')} ({p.objects.length})</button>}
   {p.series.length>0&&<Select label={t('currentSeries')} value={s?.id??''} items={[...(!s?[["",t('chooseSeries')] as [string,string]]:[]),...p.series.map(s=>[s.id,s.name+(s.visible?'':` · ${t('hiddenSeries')}`)] as [string,string])]} onChange={onSelect}/>}
@@ -36,10 +39,10 @@ export function SeriesPanel({project:p,t,onSelect,onClose,onChange,selectedId,on
     <Check label={t('visible')} value={s.visible} onChange={visible=>update({visible})}/>
    </section>
    <section className="control-section"><h3>{t('lineGroup')}</h3>
-    <ColorPicker label={t('color')} value={s.style.stroke} onChange={stroke=>update({style:{...s.style,stroke,markerStroke:stroke}})} t={t}/>
+    <ColorPicker label={t('color')} value={s.style.stroke} onChange={stroke=>update({style:{...s.style,stroke,markerStroke:s.style.markerStroke.toLowerCase()===s.style.stroke.toLowerCase()?stroke:s.style.markerStroke}})} t={t}/>
     {markers&&<small className="muted">{t('seriesColorHint')}</small>}
     <div className="row"><NumberField label={t('strokeWidth')} value={s.style.strokeWidthPt} min={0.5} max={12} onChange={strokeWidthPt=>update({style:{...s.style,strokeWidthPt}})}/>
-    <Select label={t('seriesLineStyle')} value={s.style.dash} items={['solid','dash','dot','dash-dot'].map(a=>[a,t(a==='dash'?'dashLine':a)])} onChange={dash=>update({style:{...s.style,dash:dash as Dash}})}/></div>
+    <div className="series-stroke-control"><Select label={t('seriesLineStyle')} value={s.style.dash} items={['solid','dash','dot','dash-dot'].map(a=>[a,t(a==='dash'?'dashLine':a)])} onChange={dash=>update({style:{...s.style,dash:dash as Dash}})}/><svg className="series-stroke-sample" width="32" height="12" viewBox="0 0 32 12" aria-hidden="true"><line x1="1" x2="31" y1="6" y2="6" stroke="currentColor" strokeWidth="2" strokeDasharray={dashArray[s.style.dash]}/></svg></div></div>
     {!s.plot&&(s.mode!=='points'||!markers)&&s.style.dash!=='solid'&&<div className="series-line-pattern"><p>{t('seriesPatternHint')}</p><button type="button" onClick={()=>update({style:{...s.style,dash:'solid'}})}>{t('seriesSolidAction')}</button></div>}
     <NumberField label={t('opacity')+', %'} value={s.style.opacity*100} min={0} max={100} onChange={opacity=>update({style:{...s.style,opacity:opacity/100}})}/>
    </section>

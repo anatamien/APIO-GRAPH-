@@ -38,7 +38,7 @@ async function pasteRange(target: Locator, text: string) {
   }, text)
 }
 
-test('manual entry edits finite values and Escape cancels an invalid draft', async ({ page }) => {
+test('manual entry edits finite values and Escape cancels an invalid draft', async ({ page }, info) => {
   await page.goto('/');await enterEditor(page);
   await headerButton(page, 'Таблица').click()
   const panel = dataPanel(page)
@@ -52,12 +52,14 @@ test('manual entry edits finite values and Escape cancels an invalid draft', asy
   await panel.getByRole('button', { name: 'X 1: 0', exact: true }).dblclick()
   await panel.getByRole('textbox', { name: 'X 1', exact: true }).fill('-2.5e1')
   await panel.getByRole('textbox', { name: 'X 1', exact: true }).press('Enter')
-  await expect(panel.getByRole('button', { name: 'X 1: -25', exact: true })).toBeVisible()
+  await page.screenshot({path:info.outputPath('cell-commit-focus.png')})
+  await expect(panel.getByRole('button', { name: 'X 1: -25', exact: true })).toBeFocused()
   await panel.getByRole('button', { name: 'Y 1: 0', exact: true }).press('F2')
   await panel.getByRole('textbox', { name: 'Y 1', exact: true }).fill('not a number')
   await panel.getByRole('textbox', { name: 'Y 1', exact: true }).press('Enter')
   await expect(panel.getByRole('alert')).toHaveText('Недопустимое число')
   await panel.getByRole('textbox', { name: 'Y 1', exact: true }).press('Escape')
+  await expect(panel.getByRole('button', { name: 'Y 1: 0', exact: true })).toBeFocused()
   await expect(panel.getByRole('button', { name: 'Y 1: 0', exact: true })).toBeVisible()
   const saved = await savedProject(page)
   expect(saved.datasets[0].source.kind).toBe('manual')

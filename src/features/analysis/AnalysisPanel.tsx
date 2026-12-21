@@ -10,7 +10,7 @@ import {applyBroadening,type BroadeningParameters} from './xrd/broadening/operat
 import {XrdPanel} from './xrd/XrdPanel';
 import {PeakFitPanel} from './PeakFitPanel';
 import {analysisPreferences} from '../settings/toolPreferences';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Field, NumberField, Panel, Select } from '../../app/controls';
 import { addTranslations } from '../../app/i18n';
 import { makeObject, type CalculationKind, type Point, type ProjectDocument, type XY } from '../../domain/model';
@@ -26,7 +26,7 @@ import {isSignalKind} from './signalOperations';
 import type {SignalInteractionStore} from './signalInteraction';
 
 addTranslations(analysisTranslations);
-export interface AnalysisPanelProps { project: ProjectDocument; onChange: (label: string, transform: (p: ProjectDocument) => ProjectDocument) => void; t: (key: string) => string; onClose: () => void; sourceSeriesId?:string;calculationId?:string;initialOperation?:CalculationKind;onCreateGraph?:(project:ProjectDocument)=>void;onDataResults?:()=>void;interaction?:SignalInteractionStore;onRevealPeak?:(point:XY)=>void;onSourcePicked?:(id:string)=>void }
+export interface AnalysisPanelProps { project: ProjectDocument; onChange: (label: string, transform: (p: ProjectDocument) => ProjectDocument) => void; t: (key: string) => string; onClose: () => void; choose?: (message:string,buttons:{key:string;text:string}[])=>Promise<string>; sourceSeriesId?:string;calculationId?:string;initialOperation?:CalculationKind;onCreateGraph?:(project:ProjectDocument)=>void;onDataResults?:()=>void;interaction?:SignalInteractionStore;onRevealPeak?:(point:XY)=>void;onSourcePicked?:(id:string)=>void }
 
 export const analysisOperations: CalculationKind[] = ['linear-fit', 'polynomial-fit', 'exponential-fit', 'power-fit', 'savitzky-golay', 'moving-average', 'derivative', 'integral', 'interpolation', 'statistics','baseline','peaks','area','peak-fit','histogram','xrd-fit','xrd-calibration','xrd-broadening'];
 const isFit = (kind: string) => kind.endsWith('-fit');
@@ -87,7 +87,9 @@ export function PreviewPlot({ source, points, excludedRanges=[], t }: { source: 
 
 interface Preview { result: CalculationResult; kind: CalculationKind; parameters: Record<string, unknown>; sourceSeriesId: string; sourceDatasetId: string; sourcePoints: Point[] }
 
-export function AnalysisPanel(props:AnalysisPanelProps){
+export function AnalysisPanel(input:AnalysisPanelProps){
+ const [opener]=useState(()=>typeof document === 'undefined' ? null : document.activeElement);
+ const props={...input,onClose:()=>{input.onClose();queueMicrotask(()=>{if(opener instanceof HTMLElement&&opener.isConnected)opener.focus();});}};
  const [operation,setOperation]=useState<CalculationKind>(()=>props.project.calculations.find(c=>c.id===props.calculationId)?.kind??props.initialOperation??'linear-fit');
  const [source,setSource]=useState(props.sourceSeriesId);
  return operation==='xrd-broadening'?<BroadeningAnalysisPanel key={operation} {...props} source={source} onSource={setSource} onOperation={setOperation}/>:operation==='xrd-calibration'?<CalibrationPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='xrd-fit'?<XrdPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='histogram'?<HistogramPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:operation==='peak-fit'?<PeakFitPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} onOperation={setOperation}/>:isSignalKind(operation)?<SignalAnalysisPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} operation={operation} onOperation={setOperation}/>:<LegacyAnalysisPanel key={operation} {...props} sourceSeriesId={source} onSourcePicked={setSource} operation={operation} onOperation={setOperation}/>;
@@ -211,6 +213,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
       onChange('UpdateCalculation',p=>{if(!calculationInputsUnchanged(p,snapshot))throw new MathError('MATH_PREVIEW_STALE');return replaceCalculation(p,editing.id,preview.parameters,preview.result,name)});
     }else onChange('addResult', p => p.datasets.find(d => d.id === preview.sourceDatasetId)?.points === preview.sourcePoints ? addCalculation(p, preview.sourceSeriesId, preview.kind, preview.parameters, preview.result, name) : p);
     cancel();
+    return true;
   }
   function addEquation() {
     if (!equation.trim() || !preview) return;
@@ -222,9 +225,18 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     });
     cancel();
   }
+  const previewId=useId(),previewSection=useRef<HTMLDivElement>(null);
+  function showPreview(){
+    const section=previewSection.current,scroll=section?.closest('.panel-body');
+    if(!section||!scroll)return;
+    section.focus({preventScroll:true});
+    const target=section.querySelector('.analysis-preview, dl')??section;
+    scroll.scrollTop+=target.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+  }
   const dirty = project.calculations.filter(c => c.status !== 'valid');
-  return <Panel title={t(kind)} onClose={onClose} t={t} className="analysis-panel" headerControl={!editing&&<OperationSelect operation={kind} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={kind} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions error={error?t(error):undefined} busy={busy} canRun={!!dataset?.points.length} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview?addResult:undefined} runLabel={t('run.'+kind)} applyLabel={t(editing?'apply':'addResult')} reason={t('noData')} hint={t('uiResultCurrent')} t={t}/>}>
+  return <Panel title={t(kind)} onClose={onClose} t={t} className="analysis-panel" headerControl={!editing&&<OperationSelect operation={kind} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={kind} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions previewLink={preview?{id:previewId,show:showPreview}:undefined} retainRunFocus error={error?t(error):undefined} busy={busy} canRun={!!dataset?.points.length} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview?addResult:undefined} runLabel={t('run.'+kind)} applyLabel={t(editing?'apply':'addResult')} reason={t('noData')} hint={t('uiResultCurrent')} t={t}/>}>
 
+    {!editing&&<button type="button" className="file-picker" onClick={()=>onOperation('xrd-fit')}>{t('uiXrdNavigation')}</button>}
     <ParameterGroup title={t('source')}>
     {editing?<><p className="analysis-note">{t('data.edit')} · {t(kind)}</p><p>{t('source')}: {project.datasets.find(d=>d.id===editing.sourceDatasetIds[0])?.name}</p></>:<>
     <Select layout="stack" label={t('sourceSeries')} value={sourceId} items={sourceOptions.length ? sourceOptions : [['', t('noData')]]} onChange={id=>{setSourceId(id);onSourcePicked?.(id)}} /></>}
@@ -245,7 +257,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
 
 
     </ParameterGroup>
-    {preview ? <div aria-label={t('preview')}>
+    {preview ? <div id={previewId} ref={previewSection} className="legacy-analysis-preview" role="region" tabIndex={-1} aria-label={t('preview')}>
       <p className="analysis-note">{t('analysisPreviewStyle')}</p>
       {preview.result.points.length > 0 && <PreviewPlot source={series?.visible ? preview.sourcePoints : []} points={preview.result.points} t={t} />}
       <Summary summary={preview.result.summary} t={t} />

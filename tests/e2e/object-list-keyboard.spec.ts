@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+import {addPairs,createProject,makeObject} from '../../src/domain/model';
+test('keyboard entry into graph objects puts focus on the first action',async({page},info)=>{
+ await page.setViewportSize({width:520,height:360});
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',largeUI:true})));
+ const p=addPairs(createProject(),[{x:0,y:0},{x:10,y:10}],'Raw');
+ p.objects=[{...makeObject('text',[{mode:'data',x:3,y:4}],'Peak annotation'),name:'Peak'}];
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'objects.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('header').getByRole('button',{name:'Graph properties',exact:true}).press('Enter');
+ await page.getByRole('button',{name:'Graph objects',exact:true}).press('Enter');
+ const panel=page.locator('.object-panel');
+ await expect(panel).toBeVisible();
+ await page.screenshot({path:info.outputPath('keyboard-object-list.png')});
+ await expect(panel.getByRole('button',{name:'Properties: Peak',exact:true})).toBeFocused({timeout:1500});
+ await page.keyboard.press('Tab');
+ await expect(panel.getByRole('button',{name:'Hide: Peak',exact:true})).toBeFocused();
+ await page.keyboard.press('Space');
+ await expect(panel.getByRole('button',{name:'Show: Peak',exact:true})).toBeFocused();
+ await expect(page.locator('[data-object]')).toHaveCount(0);
+});

@@ -1,5 +1,6 @@
 import {addTranslations} from '../../../app/i18n';
 addTranslations({
+ 'xrd.cifFilesAdded':['CIF добавлено','CIF files added'],
  'xrd.profile':['Профиль пиков','Peak profile'],
  'xrd.profileLegacy':['Прежний pseudo-Voigt','Legacy pseudo-Voigt'],
  'xrd.instrumentSplitHint':['H_G² = U tan²θ + V tanθ + W задаёт квадрат гауссовой FWHM в градусах² для симметричной основы до эмпирической деформации. Коэффициенты или гауссова калибровка не подтверждают физическую модель асимметрии; размер D не вычисляется.','H_G² = U tan²θ + V tanθ + W is the squared Gaussian FWHM in degrees² for the symmetric base before empirical deformation. Coefficients or Gaussian calibration do not validate a physical asymmetry model; physical size D is unavailable.'],
@@ -18,7 +19,7 @@ addTranslations({
  XRD_PROFILE_VARIANCE:['Приборная ширина должна быть конечной и неотрицательной во всём диапазоне.','Instrument width must be finite and nonnegative throughout the range.'],
  'xrd.notes':['Замечания к расчёту','Calculation notes'],intensity:['Интенсивность','Intensity'],
  'xrd.sensitive':['Фазовые доли чувствительны к выбору модели и описанию фона. Проверьте замечания к расчёту.','Phase fractions are sensitive to the model and background. Review the calculation notes.'],
- 'xrd.sizeHint':['Без приборной калибровки D — кажущийся размер по наблюдаемому уширению; микродеформации не отделяются.','Without instrument calibration, D is an apparent size from observed broadening; microstrain is not separated.'],
+ 'xrd.sizeHint':['Длина волны и геометрия не заменяют приборную калибровку. В этом отчете D — кажущийся размер: микродеформации отдельно не оцениваются.','Wavelength and geometry do not establish instrument calibration. In this report D is an apparent size; microstrain is not estimated separately.'],
  XRD_CIF:['Не удалось прочитать структуру CIF','Could not read the CIF structure'],XRD_RADIATION:['Проверьте длины волн и отношение интенсивностей','Check wavelengths and intensity ratio'],XRD_GRID:['Для анализа нужны возрастающие значения 2θ в градусах','The analysis needs strictly increasing 2θ values in degrees'],XRD_INTENSITY:['Для анализа нужны исходные неотрицательные интенсивности','The analysis needs original nonnegative intensities'],XRD_POINTS:['Поддерживается от 40 до 200 000 точек','Between 40 and 200,000 observations are supported'],XRD_REQUEST_TOO_LARGE:['Запрос превышает допустимый объём 32 МиБ.','The request exceeds the 32 MiB limit.'],XRD_TIMEOUT:['Превышено время расчёта. Уменьшите диапазон или число фаз.','The calculation timed out. Reduce the range or number of phases.'],XRD_START_FAILED:['Не удалось запустить расчётный процесс.','Could not start the calculation process.'],
  'xrd-fit':['Полнопрофильный анализ','Full-profile diffraction'], 'xrd-output':['Выход полнопрофильного анализа','Diffraction output'],
  'xrd.sourceHint':['X — 2θ в градусах, Y — исходная несглаженная интенсивность. Данные не сортируются автоматически.','X is 2θ in degrees; Y is the original unsmoothed intensity. Data are never sorted automatically.'],
@@ -28,16 +29,21 @@ addTranslations({
  'xrd.phases':['Фазы CIF','CIF phases'],'xrd.addCif':['Добавить CIF…','Add CIF…'],'xrd.remove':['Удалить фазу','Remove phase'],
  'xrd.radiation':['Излучение','Radiation'],'xrd.wavelength':['Длина волны λ₁, Å','Wavelength λ₁, Å'],'xrd.doublet':['Дублет Kα₁ / Kα₂','Kα₁ / Kα₂ doublet'],'xrd.wavelength2':['Длина волны λ₂, Å','Wavelength λ₂, Å'],'xrd.ratio':['Отношение I₂ / I₁','Intensity ratio I₂ / I₁'],
  'xrd.weights':['Статистические веса','Statistical weights'],'xrd.counting':['1 / max(I, 1)','1 / max(I, 1)'],'xrd.uncertainty':['Из неопределённости σY','From uncertainty σY'],
+ 'xrd.discardSetupPrompt':['Закрыть панель и сбросить текущие настройки РФА?','Close and discard the current diffraction setup?'],
+ 'xrd.keepEditing':['Продолжить настройку','Keep editing'],
+ 'xrd.discardSetup':['Сбросить настройки','Discard setup'],
+ 'xrd.angleRangeOrder':['Начальный угол должен быть меньше конечного.','The start angle must be less than the end angle.'],
  'xrd.range':['Диапазон 2θ','2θ range'],'xrd.min':['От 2θ, °','From 2θ, °'],'xrd.max':['До 2θ, °','To 2θ, °'],
  'xrd.background':['Фон','Background'],'xrd.autoAnchors':['Автоматические опоры','Automatic supports'],'xrd.manualAnchors':['Опоры: 2θ, уровень, допуск — по одной в строке','Supports: 2θ, level, tolerance — one per line'],'xrd.anchorHint':['Для ручного фона нужны 4–64 опоры с возрастающим 2θ. Допуск положительный. Автоматический фон требует проверки.','Manual background needs 4–64 supports with increasing 2θ and positive tolerances. Automatic background needs review.'],'xrd.reviewed':['Опоры проверены','Supports reviewed'],'xrd.step':['Шаг узлов фона, °','Background knot spacing, °'],'xrd.flex':['Гибкость фона','Background flexibility'],
  'xrd.advanced':['Параметры уточнения','Refinement settings'],'xrd.cellRange':['Изменение рёбер ячейки, ±%','Cell edge change, ±%'],'xrd.zero':['Предел сдвига 2θ, ±°','2θ zero-shift limit, ±°'],'xrd.layered':['Слоистое уширение и текстура [001]','Layered broadening and [001] texture'],'xrd.instrument':['Задать функцию Caglioti вручную','Enter a Caglioti instrument function'],'xrd.instrumentHint':['Здесь H_G² = U tan²θ + V tanθ + W — квадрат гауссовой FWHM в градусах², не дисперсия σ². Ввод U, V, W сам по себе не подтверждает приборную калибровку; без неё D остаётся кажущимся.','Here H_G² = U tan²θ + V tanθ + W is the squared Gaussian FWHM in degrees², not the variance σ². Entering U, V, W does not validate instrument calibration; without it D remains apparent.'],
  'xrd.wpd':['Дополнительно выполнить WPD','Also run WPD'],'xrd.wpdHint':['WPD уточняет свободные площади отражений при фиксированном фоне структурной модели. Фазовые доли берутся из CIF-подгонки.','WPD refines independent reflection areas against the fixed structural background. Phase fractions come from the CIF fit.'],
- 'xrd.results':['Результаты полнопрофильного анализа','Full-profile results'],'xrd.fraction':['Модельная доля, %','Model fraction, %'],'xrd.apparent':['D, Å','D, Å'],'xrd.volume':['V, Å³','V, Å³'],'xrd.reflections':['Отражения WPD','WPD reflections'],'xrd.phase':['Фаза','Phase'],'xrd.location':['2θ, °','2θ, °'],'xrd.area':['Площадь','Area'],'xrd.width':['FWHM, °','FWHM, °'],'xrd.previous':['Назад','Previous'],'xrd.next':['Вперёд','Next'],'xrd.limits':['Доли нормированы по включённым фазам. σ — условная оценка выбранной модели. Малый Rwp требует проверки остатка и устойчивости. Координаты атомов и заселённости не уточняются.','Fractions are normalized over included phases. σ is conditional on the selected model. Review residuals and stability alongside Rwp. Atomic coordinates and occupancies are held fixed.'],
+ 'xrd.results':['Результаты полнопрофильного анализа','Full-profile results'],'xrd.fraction':['Модельная доля, %','Model fraction, %'],'xrd.apparent':['Кажущийся D, Å','Apparent D, Å'],'xrd.volume':['V, Å³','V, Å³'],'xrd.reflections':['Отражения WPD','WPD reflections'],'xrd.phase':['Фаза','Phase'],'xrd.location':['2θ, °','2θ, °'],'xrd.area':['Площадь','Area'],'xrd.width':['FWHM, °','FWHM, °'],'xrd.previous':['Назад','Previous'],'xrd.next':['Вперёд','Next'],'xrd.limits':['Доли нормированы по включённым фазам. σ — условная оценка выбранной модели. Малый Rwp требует проверки остатка и устойчивости. Координаты атомов и заселённости не уточняются.','Fractions are normalized over included phases. σ is conditional on the selected model. Review residuals and stability alongside Rwp. Atomic coordinates and occupancies are held fixed.'],
  'xrd.starting':['Подготовка расчёта…','Preparing calculation…'],'xrd.phasesStage':['Чтение CIF и расчёт отражений…','Reading CIF and calculating reflections…'],'xrd.fitStage':['Совместная подгонка фаз…','Refining the structural profile…'],'xrd.wpdStage':['Профильное разложение WPD…','Refining independent WPD intensities…'],
  XRD_NATIVE_REQUIRED:['Для расчёта откройте настольное приложение APIO GRAPH.','Open the APIO GRAPH desktop app to calculate.'],XRD_BUSY:['Другой полнопрофильный расчёт ещё выполняется.','Another diffraction calculation is still running.'],XRD_CALCULATION_FAILED:['Полнопрофильный расчёт не выполнен. Проверьте источник, CIF и настройки.','The diffraction calculation failed. Check source, CIF files and settings.'],XRD_WEIGHTS:['Для всех выбранных точек нужны положительные σY.','Every selected point needs a positive σY.'],XRD_CIF_LIMIT:['Допускается до 6 CIF, каждый не более 1 МиБ.','Choose up to 6 CIF files, each no larger than 1 MiB.'],XRD_IMPORT_SIZE:['Файл измерений должен быть не больше 16 МиБ.','Measurement files must be no larger than 16 MiB.'],XRD_INVALID_RESPONSE:['Не удалось прочитать результат расчётного ядра.','Could not read the calculation result.'],
  rwp:['Rwp CIF, %','Rwp CIF, %'],wpdRwp:['Rwp WPD, %','Rwp WPD, %'],phaseCount:['Число фаз','Phase count'],
 });
 addTranslations({
+ 'xrd.cifFilesAdded':['CIF добавлено','CIF files added'],
  'xrd.exclusions':['Исключаемые диапазоны','Excluded intervals'],
  'xrd.excludeFrom':['От, °','From, °'],'xrd.excludeTo':['До, °','To, °'],
  'xrd.addExclusion':['Исключить интервал','Exclude interval'],'xrd.removeExclusion':['Удалить исключение','Remove exclusion'],
@@ -56,6 +62,7 @@ addTranslations({
  XRD_EXCLUSION_TRAINING:['После исключений в диапазоне подгонки должно остаться не менее 40 точек.','At least 40 observations must remain in the fit range after exclusions.'],
 });
 addTranslations({
+ 'xrd.cifFilesAdded':['CIF добавлено','CIF files added'],
  'xrd.parameterControl':['Управление параметрами','Parameter control'],'xrd.controlParameters':['Управлять отдельными параметрами','Control individual parameters'],
  'xrd.checkParameters':['Дождитесь чтения CIF и проверьте параметры уточнения.','Wait for CIF inspection and review refinement parameters.'],
  'xrd.refinementHint':['Явно выберите фиксированные и уточняемые параметры. Новый метод использует прежний поиск для начального приближения. Масштабы фаз и фон подбираются автоматически. Атомные координаты и заселённости пока фиксированы.','Choose fixed and refined parameters explicitly. The new method uses the legacy search for initialization. Phase scales and background are fitted automatically. Atomic coordinates and occupancies remain fixed.'],
@@ -73,6 +80,7 @@ addTranslations({
 });
 
 addTranslations({
+ 'xrd.cifFilesAdded':['CIF добавлено','CIF files added'],
  'fcj.geometry':['Геометрия FCJ','FCJ geometry'],
  'fcj.radius':['Радиус образец–детектор L, мм','Sample–detector radius L, mm'],
  'fcj.sample':['Освещённая высота по оси 2S, мм','Illuminated axial height 2S, mm'],

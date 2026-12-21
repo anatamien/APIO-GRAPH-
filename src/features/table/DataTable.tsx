@@ -136,8 +136,14 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
   }
   const editKeys = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation()
-    if (event.key === 'Escape') { event.preventDefault(); setEditing(null); setError('') }
-    if (event.key === 'Enter') { event.preventDefault(); commitEditing() }
+    if (event.key !== 'Escape' && event.key !== 'Enter') return
+    event.preventDefault()
+    const cell = event.currentTarget.closest('td')
+    if (event.key === 'Escape') { setEditing(null); setError('') }
+    else commitEditing()
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) cell?.querySelector<HTMLButtonElement>('.cell-button')?.focus()
+    })
   }
   const beginManual=()=>{setAddMenu(false);setNewSeriesDraft(true);setRowDraft({x:'',y:''});setSelectedPointId('');setEditing(null);setError('')}
   const commitRow=()=>{

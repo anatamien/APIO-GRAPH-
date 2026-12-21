@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {Workspace,graphName,graphFilename} from '../../src/domain/workspace';
+import {Workspace,graphDisplayNames,graphName,graphFilename} from '../../src/domain/workspace';
 import {createProject,addPairs} from '../../src/domain/model';
 import {serialize} from '../../src/domain/project';
 
@@ -16,6 +16,15 @@ it('keeps each graph history, view and original save path independent',()=>{
 it('uses source names and clean aph suggestions instead of an unrelated Untitled label',()=>{
  const w=new Workspace(),p=measured();p.project.title='Co 0.05 NaOH.txt';const a=w.add(p,{dirty:true});expect(graphName(a,'График')).toBe('Co 0.05 NaOH.txt');expect(graphFilename(a,'График')).toBe('Co 0.05 NaOH.aph');
  const b=w.add(createProject());expect(graphName(b,'Graph')).toMatch(/^Graph \d+$/);b.path='C:\\data\\result.aph';expect(graphName(b,'Graph')).toBe('result.aph');
+});
+it('avoids existing display labels and keeps filenames, data and source labels unchanged',()=>{
+ const w=new Workspace(),a=w.add(measured(),{path:'C:/one/data.aph'}),b=w.add(measured(),{path:'C:/two/DATA.APH'}),c=w.add(measured(),{path:'C:/three/data.aph (1)'});
+ const names=graphDisplayNames(w.tabs,'Graph');
+ expect(new Set([...names.values()].map(x=>x.display.toLowerCase())).size).toBe(3);
+ expect(names.get(c.id)?.display).toBe('data.aph (1)');
+ expect(names.get(a.id)?.suffix).not.toBe('');expect(names.get(b.id)?.suffix).not.toBe('');
+ expect(graphFilename(a,'Graph')).toBe('data.aph');expect(a.path).toBe('C:/one/data.aph');
+ w.close(b.id);expect(graphDisplayNames(w.tabs,'Graph').get(a.id)?.display).toBe('data.aph');
 });
 it('recovers inactive unsaved tabs and clean active tabs without embedding recovery metadata in project saves',()=>{
  const w=new Workspace(),a=w.add(measured(),{path:'a.aph',dirty:true}),b=w.add(measured(),{path:'b.aph',readOnly:true});const q=new Workspace();q.restore(w.recovery(),null);

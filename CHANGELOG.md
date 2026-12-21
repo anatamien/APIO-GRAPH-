@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.5.2 - 2026-12-22
+
+### English
+
+- Find the import action from the welcome screen. CSV import keeps valid numeric series alongside text columns, explains skipped rows, and remembers the X column when adding another curve.
+- Keep the plot visible beside its settings and export panels. Export warnings clear when corrected, presentation axis labels stay on the page, and changing a line color keeps a custom marker outline.
+- Tell same-named graphs apart without renaming them. Keyboard focus returns to the right controls after editing cells, renaming graphs, cancelling export, and opening graph objects or analysis previews.
+- Find diffraction analysis and common operations by name. Add CIF files without scrolling down, get an explanation for inverted angle limits, and confirm before closing an unfinished diffraction setup.
+
+Numerical methods and the APH format are unchanged.
+
+### Русский
+
+- Импорт доступен с экрана запуска. Текстовые столбцы CSV больше не мешают загрузке числовых рядов; причины пропуска строк видны, а при добавлении кривой сохраняется выбранный столбец X.
+- График остается виден рядом с настройками и экспортом. Исправленная ошибка размера исчезает, подписи осей в режиме «Для презентации» помещаются на странице, а смена цвета линии сохраняет отдельно заданную обводку маркеров.
+- Вкладки с одинаковыми именами теперь различимы без переименования графиков. После правки ячеек, переименования и отмены экспорта можно продолжать работу с клавиатуры.
+- РФА и другие методы проще найти через поиск. Кнопка добавления CIF видна сразу, неверный диапазон углов объясняется, а закрытие незавершенной настройки требует подтверждения.
+
+Методы расчета и формат APH не менялись.
+
+
 ## 1.5.1 - 2026-12-14
 
 ### English

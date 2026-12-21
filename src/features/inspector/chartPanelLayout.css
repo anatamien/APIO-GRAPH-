@@ -1,0 +1,33 @@
+/* A docked plot panel must not sit on top of the live plotting area. */
+.graph-live-view{position:absolute;inset:0;min-width:0;min-height:0}
+#graph-editor-panel:has(> :is(.graph-properties,.export-panel)[data-docked="true"]:not(.collapsed)){
+ display:flex;
+}
+#graph-editor-panel:has(> :is(.graph-properties,.export-panel)[data-docked="true"]:not(.collapsed)) > .graph-live-view{
+ position:relative;inset:auto;flex:1 1 0;
+}
+#graph-editor-panel > :is(.graph-properties,.export-panel)[data-docked="true"]:not(.collapsed){
+ position:relative;inset:auto;flex:none;
+}
+.series-stroke-control{display:flex;align-items:end;gap:6px;min-width:0}
+.series-stroke-control .field{flex:1 1 0;min-width:0}
+.series-stroke-sample{flex:none;color:var(--text);align-self:center;margin-top:12px}
+
+@media(max-width:839px){
+ #graph-editor-panel:has(> :is(.graph-properties,.export-panel)[data-docked="true"]:not(.collapsed)) > .graph-live-view{
+  position:absolute;inset:0;visibility:hidden;
+ }
+ #graph-editor-panel > :is(.graph-properties,.export-panel)[data-docked="true"]:not(.collapsed){
+  min-width:100%;
+ }
+ #graph-editor-panel > :is(.graph-properties,.export-panel)[data-docked="true"] > .panel-resizer{display:none}
+ #graph-editor-panel > .export-panel .export-preview-slot{height:clamp(64px,19vh,100px)}
+}
+
+.export-panel .primary[aria-disabled=true]{opacity:.55;cursor:default}
+
+/* Keep feedback in the export footer, clear of its controls. */
+.app:has(.export-panel:not(.collapsed)) > .toast{display:none}
+.export-file-summary{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+.export-file-summary > :last-child{margin-inline-start:auto}
+.export-file-notice{color:var(--text);overflow-wrap:anywhere}

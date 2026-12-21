@@ -5,8 +5,8 @@ title: "APIO GRAPH: scientific plotting and data analysis"
 authors:
   - name: "anatamien"
     website: "https://github.com/anatamien"
-version: 1.5.1
-date-released: 2026-12-14
+version: 1.5.2
+date-released: 2026-12-22
 license: GPL-3.0-only
 url: "https://github.com/anatamien/APIO-GRAPH-"
 repository-code: "https://github.com/anatamien/APIO-GRAPH-"

@@ -2,6 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import {xrdFixture,syntheticCif} from '../fixtures/xrd';
 import {installXrdBridge} from '../fixtures/xrdBridge';
 import {analysisRunLabel} from './helpers';
+import {downloadedGraph} from './projectDownload';
 import type {ProjectDocument} from '../../src/domain/model';
 
 async function prepare(page:Page,language='en'){
@@ -17,7 +18,7 @@ async function prepare(page:Page,language='en'){
 async function save(page:Page):Promise<ProjectDocument>{
  await page.evaluate(()=>Reflect.get(window,'xrdTest').saved=[]);await page.locator('.app-header').getByRole('button',{name:'Save',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'xrdTest').saved.length)).toBeGreaterThan(0);
- return page.evaluate(()=>JSON.parse(new TextDecoder().decode(Uint8Array.from(Reflect.get(window,'xrdTest').saved))) as ProjectDocument);
+ return downloadedGraph(Uint8Array.from(await page.evaluate(()=>Reflect.get(window,'xrdTest').saved as number[])));
 }
 test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})))});
 
@@ -27,6 +28,7 @@ test('explicit parameter controls, report, Undo and saved reopening retain engin
  await expect(cell).toBeVisible();await cell.getByRole('radio',{name:'Fixed',exact:true}).click();
  await p.getByRole('button',{name:analysisRunLabel,exact:true}).click();await expect(p).toContainText('Stopping condition');await p.getByRole('button',{name:'Add result',exact:true}).click();
  const saved=await save(page);expect(saved.schemaVersion).toBe('1.6.0');expect(saved.calculations[0].parameters.refinement).toMatchObject({algorithm:'bounded-lm-v1',overrides:[expect.objectContaining({refine:false,value:5})]});
+ await p.getByRole('button',{name:'Close',exact:true}).click();await expect(p).toHaveCount(0);await expect(page.getByRole('dialog',{name:'Close and discard the current diffraction setup?'})).toHaveCount(0);
  await page.locator('.app-header').getByRole('button',{name:'Undo',exact:true}).click();expect((await save(page)).calculations).toHaveLength(0);
  await page.locator('.app-header').getByRole('button',{name:'Redo',exact:true}).click();expect((await save(page)).calculations[0].data?.xrd?.refinement).toBeTruthy();
  await page.locator('input[type=file]').first().setInputFiles({name:'Reopened.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});

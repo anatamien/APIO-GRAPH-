@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,List,Plus,X} from 'lucide-react';
-import {graphName,tabDirty,type GraphTab} from '../domain/workspace';
+import {graphDisplayNames,graphName,tabDirty,type GraphTab} from '../domain/workspace';
 import {addTranslations} from './i18n';
 import type {T} from './controls';
 import './document-tabs.css';
@@ -18,7 +18,8 @@ export function DocumentTabs({tabs,activeId,t,onSelect,onClose,onNew,onRename}:{
  useEffect(()=>{document.getElementById(`graph-tab-${activeId}`)?.scrollIntoView({block:'nearest',inline:'nearest'});measure()},[activeId,tabs.length,overflow.left||overflow.right]);
  const pick=(id:string)=>{onSelect(id);setOpen(false);setQuery('');requestAnimationFrame(()=>document.getElementById(`graph-tab-${id}`)?.focus())};
  const closeMenu=()=>{setOpen(false);menuButton.current?.focus()};
- const matches=tabs.filter(tab=>graphName(tab,t('graph')).toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+ const names=graphDisplayNames(tabs,t('graph'));
+ const matches=tabs.filter(tab=>names.get(tab.id)!.display.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
  const scroll=(direction:number)=>{const el=list.current;if(el){el.scrollLeft+=direction*Math.max(90,el.clientWidth*.75);measure()}};
  const rename=(tab:GraphTab)=>{if(tab.readOnly)return;renameCancelled.current=false;setRenaming({id:tab.id,name:graphName(tab,t('graph'))})};
  const finishRename=()=>{if(!renaming)return;const name=renaming.name.trim();if(!renameCancelled.current&&name)onRename(renaming.id,name);setRenaming(null)};
@@ -33,9 +34,9 @@ export function DocumentTabs({tabs,activeId,t,onSelect,onClose,onNew,onRename}:{
    if(e.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;else if(e.key==='ArrowRight')next=(index+1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;
    e.preventDefault();e.stopPropagation();pick(tabs[next].id);
   }}>
-   {tabs.map(tab=>{const name=graphName(tab,t('graph')),extension=name.match(/\.[a-z0-9]{1,5}$/i)?.[0]??'',base=extension?name.slice(0,-extension.length):name;return <div className="document-tab" key={tab.id} data-active={tab.id===activeId}>
-    {renaming?.id===tab.id?<input autoFocus id={`graph-tab-${tab.id}`} className="tab-rename" maxLength={300} aria-label={t('renameTab')} value={renaming.name} onFocus={e=>e.target.select()} onChange={e=>setRenaming({...renaming,name:e.target.value})} onBlur={finishRename} onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();finishRename()}if(e.key==='Escape'){e.preventDefault();renameCancelled.current=true;setRenaming(null)}}}/>:<button className="project-name" role="tab" id={`graph-tab-${tab.id}`} aria-controls="graph-editor-panel" aria-selected={tab.id===activeId} aria-label={name} aria-description={tabDirty(tab)?t('unsavedChanges'):undefined} tabIndex={tab.id===activeId?0:-1} title={tab.path??name} onDoubleClick={()=>rename(tab)} onKeyDown={e=>{if(e.key==='F2'){e.preventDefault();e.stopPropagation();rename(tab)}}} onClick={()=>onSelect(tab.id)}><span className="tab-base">{base}</span>{extension&&<span className="tab-extension">{extension}</span>}{tabDirty(tab)&&<b className="dirty-dot" aria-hidden="true">•</b>}</button>}
-    <button className="tab-close" aria-label={`${t('closeGraph')}: ${name}`} title={t('closeGraph')} onClick={()=>onClose(tab.id)}><X size={16}/></button>
+   {tabs.map(tab=>{const {name,suffix,display}=names.get(tab.id)!,extension=name.match(/\.[a-z0-9]{1,5}$/i)?.[0]??'',base=extension?name.slice(0,-extension.length):name;return <div className="document-tab" key={tab.id} data-active={tab.id===activeId}>
+    {renaming?.id===tab.id?<input autoFocus id={`graph-tab-${tab.id}`} className="tab-rename" maxLength={300} aria-label={t('renameTab')} value={renaming.name} onFocus={e=>e.target.select()} onChange={e=>setRenaming({...renaming,name:e.target.value})} onBlur={finishRename} onKeyDown={e=>{e.stopPropagation();if(e.key!=='Enter'&&e.key!=='Escape')return;e.preventDefault();if(e.key==='Enter')finishRename();else{renameCancelled.current=true;setRenaming(null)}requestAnimationFrame(()=>{if(document.activeElement===document.body)document.getElementById('graph-tab-'+tab.id)?.focus()})}}/>:<button className="project-name" role="tab" id={`graph-tab-${tab.id}`} aria-controls="graph-editor-panel" aria-selected={tab.id===activeId} aria-label={display} aria-description={tabDirty(tab)?t('unsavedChanges'):undefined} tabIndex={tab.id===activeId?0:-1} title={tab.path&&suffix?`${display}: ${tab.path}`:tab.path??display} onDoubleClick={()=>rename(tab)} onKeyDown={e=>{if(e.key==='F2'){e.preventDefault();e.stopPropagation();rename(tab)}}} onClick={()=>onSelect(tab.id)}><span className="tab-base">{base}</span>{extension&&<span className="tab-extension">{extension}</span>}{suffix&&<span className="tab-extension">{suffix}</span>}{tabDirty(tab)&&<b className="dirty-dot" aria-hidden="true">•</b>}</button>}
+    <button className="tab-close" aria-label={`${t('closeGraph')}: ${display}`} title={t('closeGraph')} onClick={()=>onClose(tab.id)}><X size={16}/></button>
    </div>})}
   </div>
   {overflowing&&<button className="tab-scroll" aria-label={t('nextTabs')} title={t('nextTabs')} disabled={!overflow.right} onClick={()=>scroll(1)}><ChevronRight size={14}/></button>}
@@ -43,8 +44,8 @@ export function DocumentTabs({tabs,activeId,t,onSelect,onClose,onNew,onRename}:{
 
   {open&&<div className="tabs-dismiss" onPointerDown={closeMenu}><section role="dialog" aria-label={t('allGraphs')} className="all-graphs-menu glass-menu" onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMenu();return}
-   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();const items=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]')],at=items.indexOf(document.activeElement as HTMLButtonElement);items[(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus()}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();const items=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]')],at=items.indexOf(document.activeElement as HTMLButtonElement);if(!items.length)return;const next=at<0?(e.key==='ArrowDown'?0:items.length-1):(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next].focus()}
    if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&matches[0]){e.preventDefault();pick(matches[0].id)}
-  }}><input autoFocus aria-label={t('findGraph')} placeholder={t('findGraph')} value={query} onChange={e=>setQuery(e.target.value)}/><div role="listbox" aria-label={t('openGraphs')}>{matches.map(tab=><button key={tab.id} role="option" aria-selected={tab.id===activeId} onClick={()=>pick(tab.id)}>{graphName(tab,t('graph'))}{tabDirty(tab)&&<span aria-label={t('unsavedChanges')}>•</span>}</button>)}{!matches.length&&<p>{t('noGraphsFound')}</p>}</div></section></div>}
+  }}><input autoFocus aria-label={t('findGraph')} placeholder={t('findGraph')} value={query} onChange={e=>setQuery(e.target.value)}/><div role="listbox" aria-label={t('openGraphs')}>{matches.map(tab=><button key={tab.id} role="option" aria-selected={tab.id===activeId} onClick={()=>pick(tab.id)}>{names.get(tab.id)!.display}{tabDirty(tab)&&<span aria-label={t('unsavedChanges')}>•</span>}</button>)}{!matches.length&&<p>{t('noGraphsFound')}</p>}</div></section></div>}
  </div>;
 }

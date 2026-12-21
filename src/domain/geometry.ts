@@ -26,9 +26,16 @@ interface CoordinateScale {(value:number):number;invert:(value:number)=>number}
 export interface Coordinates {x:CoordinateScale;y:CoordinateScale;left:number;right:number;top:number;bottom:number;width:number;height:number;xTicks:number[];yTicks:number[];xLabelWidth:number}
 const sheetCoordinates=new Map<string,Coordinates>();
 const coordinateCache=new WeakMap<Viewport,Map<string,Coordinates>>();
+// The axis title is automatic (unlike freely placed text objects).
+// Keep the historical 17 px baseline at the default 12 pt size and reserve
+// the extra font height inward for larger rotated titles.
+export function yAxisTitleInset(labelSizePt:number):number{
+  return 17+Math.max(0,(labelSizePt-12)*4/3);
+}
 export function createCoordinates(p:ProjectDocument,width:number,height:number):Coordinates{
   if(p.extensions.documentMode==='sheet'){const key=width+':'+height,cached=sheetCoordinates.get(key);if(cached)return cached;const x=scaleLinear().domain([0,10]).range([0,width]),y=scaleLinear().domain([0,10]).range([height,0]),result={x,y,left:0,right:width,top:0,bottom:height,width,height,xTicks:[],yTicks:[],xLabelWidth:0};if(sheetCoordinates.size>=8)sheetCoordinates.clear();sheetCoordinates.set(key,result);return result}
-  const key=JSON.stringify([width,height,p.page.paddingPx,...Object.values(p.viewport),p.extensions.plotFrame,...[p.axes.x,p.axes.y].flatMap(a=>[a.tickMode,a.tickStep,a.tickOrigin,a.numberFormat,a.precision])]);
+  const yTitleExtra=p.axes.y.label.trim()?yAxisTitleInset(p.axes.y.labelSizePt)-17:0;
+  const key=JSON.stringify([width,height,p.page.paddingPx,yTitleExtra,...Object.values(p.viewport),p.extensions.plotFrame,...[p.axes.x,p.axes.y].flatMap(a=>[a.tickMode,a.tickStep,a.tickOrigin,a.numberFormat,a.precision])]);
   let cache=coordinateCache.get(p.viewport);const cached=cache?.get(key);if(cached)return cached;
   const pad=p.page.paddingPx;
   const xTicks=axisTicks(p.axes.x,p.viewport.xMin,p.viewport.xMax),yTicks=axisTicks(p.axes.y,p.viewport.yMin,p.viewport.yMax);
@@ -37,7 +44,7 @@ export function createCoordinates(p:ProjectDocument,width:number,height:number):
   // Courier New has fixed advance; reserve its measured CSS-size equivalent
   // in both screen and standalone export without depending on DOM layout.
   const labelWidth=(labels:string[])=>Math.max(0,...labels.map(label=>label.length*7.21));
-  const xLabelWidth=labelWidth(xLabels),defaultLeft=Math.max(62,pad,44+labelWidth(yLabels)),defaultRight=Math.max(defaultLeft+10,width-Math.max(22,pad/2,12+xLabelWidth/2)),defaultTop=Math.max(22,pad/2),defaultBottom=Math.max(defaultTop+10,height-Math.max(54,pad));
+  const xLabelWidth=labelWidth(xLabels),defaultLeft=Math.max(62,pad,44+labelWidth(yLabels)+yTitleExtra),defaultRight=Math.max(defaultLeft+10,width-Math.max(22,pad/2,12+xLabelWidth/2)),defaultTop=Math.max(22,pad/2),defaultBottom=Math.max(defaultTop+10,height-Math.max(54,pad));
   const f=p.extensions.plotFrame as number[]|undefined,left=f?f[0]*width:defaultLeft,right=f?f[2]*width:defaultRight,top=f?f[1]*height:defaultTop,bottom=f?f[3]*height:defaultBottom;
   const linear=(min:number,max:number,start:number,end:number)=>{const unit=Math.max(Math.abs(min),Math.abs(max))||1;const scale=scaleLinear().domain([min/unit,max/unit]).range([start,end]);return Object.assign((value:number)=>scale(value/unit),{invert:(value:number)=>scale.invert(value)*unit})};
   const x=linear(p.viewport.xMin,p.viewport.xMax,left,right),y=linear(p.viewport.yMin,p.viewport.yMax,bottom,top);

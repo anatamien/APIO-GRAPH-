@@ -1,0 +1,23 @@
+import {expect,test} from '@playwright/test';
+import {createProject,addPairs} from '../../src/domain/model';
+for(const theme of ['light','dark'])test(`export notice does not cover footer at minimum window size (${theme})`,async({page},info)=>{
+ await page.setViewportSize({width:520,height:360});
+ await page.addInitScript(theme=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',theme})),theme);
+ const p=addPairs(createProject(),[{x:0,y:1},{x:1,y:2}],'Measurements');
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'fixture.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('.app-header').getByRole('button',{name:'Export',exact:true}).click();
+ const panel=page.locator('.export-panel');
+ await panel.getByLabel('Format',{exact:true}).selectOption('svg');
+ const fallback=panel.getByLabel('Continue with the system monospace font',{exact:true});
+ if(await fallback.count())await fallback.check();
+ const image=panel.getByRole('button',{name:'Save image',exact:true});
+ const pending=page.waitForEvent('download');await image.click();await pending;
+ const notice=page.getByRole('status').filter({hasText:/saved/i});
+ await expect(notice).toBeVisible();
+ await page.screenshot({path:info.outputPath('compact-export-notice.png')});
+ const [a,b]=await Promise.all([image.boundingBox(),notice.boundingBox()]);
+ expect(a&&b&&a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y).toBe(false);
+ await expect(image).toBeInViewport();
+ await image.click({trial:true});
+});

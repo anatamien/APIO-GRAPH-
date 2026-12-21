@@ -20,6 +20,9 @@
 .operation-matches button[aria-current=true]{background:var(--selected);color:var(--text)}
 .analysis-footer{display:flex;flex-direction:column;gap:6px}
 .analysis-footer .analysis-actions{margin:0}
+.analysis-preview-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.analysis-preview-actions>button{min-width:0;overflow-wrap:anywhere}
+@media(max-height:420px){.analysis-panel .legacy-analysis-preview .analysis-preview{max-height:118px}}
+.analysis-footer .analysis-actions>button[aria-disabled=true]{cursor:default;opacity:.48}
 .analysis-footer .analysis-actions>button:last-child{flex:0 0 auto;min-width:72px}
 .analysis-panel .analysis-disabled-reason{color:var(--warning);font-size:var(--caption-size)}
 .analysis-grid>.field{display:flex;flex-direction:column;align-items:stretch}

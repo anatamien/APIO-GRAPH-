@@ -93,3 +93,29 @@ for(const language of ['ru','en'])for(const theme of ['light','dark'])for(const 
  await page.addInitScript(options=>localStorage.setItem('apio.settings',JSON.stringify(options)),{language,theme,density});const {p,en}=await fill(page,language);await p.getByRole('button',{name:en?'Fit Gaussian widths':'Аппроксимировать ширины',exact:true}).click();await expect(p.locator('.calibration-report')).toBeVisible();
  for(const width of [1440,1024]){await page.setViewportSize({width,height:800});await p.locator('.calibration-report').scrollIntoViewIfNeeded();expect(await p.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);await page.screenshot({path:info.outputPath(`calibration-${language}-${theme}-${density}-${width}.png`)});await p.locator('.panel-body').evaluate(e=>e.scrollTop=0);await page.screenshot({path:info.outputPath(`calibration-settings-${language}-${theme}-${density}-${width}.png`)});}
 });
+
+for(const linked of [false,true])test(`saved apparent size remains qualified after APH reopen (linked=${linked})`,async({page})=>{
+ const raw=xrdFixture(),f=calibrationFixture();
+ const cal=applyCalibration(f.project,f.project.series[0].id,f.parameters,f.result,'Width standard');
+ raw.project.datasets[0].points=raw.project.datasets[0].points.map((p,i)=>({...p,x:20+100*i/79}));
+ raw.result.x=raw.project.datasets[0].points.map(p=>p.x);
+ const project={...cal,datasets:[...cal.datasets,...raw.project.datasets],series:[...cal.series,...raw.project.series]};
+ const params={...raw.parameters,settings:{...raw.parameters.settings,min_angle:20,max_angle:120},...(linked?{calibrationId:cal.calculations[0].id,calibrationConditionsConfirmed:true,calibrationScope:calibrationScopeOf(f.result.request)}:{})};
+ const original=applyXrdFit(project,raw.project.series[0].id,params,raw.result,'Apparent size witness');
+ const open=async(name:string,record:ProjectDocument)=>page.locator('input[type=file]').first().setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(record))});
+ await page.goto('/');
+ await open('Size witness.aph',original);
+ await installXrdBridge(page);
+ const next=await saved(page),master=next.calculations.find(c=>c.kind==='xrd-fit')!;
+ expect(master.status).toBe('valid');
+ expect(master.data?.xrd?.phases[0].size_a).toBe(80);
+ expect(master.sourceDatasetIds).toEqual(linked?[raw.project.datasets[0].id,cal.calculations[0].resultDatasetId]:[raw.project.datasets[0].id]);
+ expect(next.datasets.find(d=>d.id===raw.project.datasets[0].id)).toEqual(raw.project.datasets[0]);
+ await open('Reopened size witness.aph',next);
+ await page.locator('.app-header').getByRole('button',{name:'Graph properties',exact:true}).click();
+ await page.getByRole('button',{name:'Data and results',exact:true}).click();
+ await page.getByRole('treeitem',{name:/Apparent size witness/}).first().click();
+ const report=page.locator('.result-details .xrd-report');
+ await expect(report.locator('dt').filter({hasText:'Apparent D'})).toHaveCount(1);
+ await expect(report).toContainText('microstrain is not estimated separately');
+});

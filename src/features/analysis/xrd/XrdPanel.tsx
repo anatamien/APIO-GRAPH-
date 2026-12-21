@@ -1,3 +1,4 @@
+import {addTranslations} from '../../../app/i18n';
 import {RmrslnImport} from './rmrsln/Import';
 import {RmrslnReport} from './rmrsln/Report';
 import {RmrslnCellControls} from './rmrsln/CellControls';
@@ -5,7 +6,7 @@ import {isRmrsRefinedCell,rmrsCellOption,withoutRmrsCells} from './rmrsln/cell';
 import {RmrslnRecipeReview} from './rmrsln/RecipeReview';
 import {planRmrslnRecipe} from './rmrsln/recipe';
 import {importRmrsln,rmrslnRecord} from './rmrsln/operations';
-import {ParameterGroup,ContextHelp} from '../../../app/controls';
+import {ContextHelp} from '../../../app/controls';
 import {OperationSelect,OperationMenu} from '../AnalysisNavigation';
 import {AnalysisActions} from '../AnalysisActions';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -41,9 +42,22 @@ import {clearRadiationLines} from './spectrum';
 import './spectrumPanelTranslations';
 type Preview={result:XrdResult;snapshot:ProjectDocument;sourceId:string;parameters:XrdParameters};
 type Radiation=ImportedXrdScan['radiation'];
-export function XrdPanel({project:p,t,onChange,onClose,sourceSeriesId,calculationId,onOperation,onDataResults,onSourcePicked}:AnalysisPanelProps&{onOperation:(kind:CalculationKind)=>void}){
+addTranslations({'xrd.importScanHeading':['Импорт измерения','Import measurement']});
+
+export function XrdPanel({project:p,t,onChange,onClose,choose,sourceSeriesId,calculationId,onOperation,onDataResults,onSourcePicked}:AnalysisPanelProps&{onOperation:(kind:CalculationKind)=>void}){
  const editing=p.calculations.find(c=>c.id===calculationId&&c.kind==='xrd-fit'),index=dependencyIndex(p),initial=editing?.parameters as unknown as XrdParameters|undefined;
  const [sourceId,setSourceId]=useState(editing?`dataset:${editing.sourceDatasetIds[0]}`:sourceSeriesId??p.series[0]?.id??''),[params,setParams]=useState<XrdParameters>(()=>initial?structuredClone({phases:initial.phases,settings:initial.settings,weightMode:initial.weightMode,...(initial.calibrationId?{calibrationId:initial.calibrationId,calibrationConditionsConfirmed:initial.calibrationConditionsConfirmed,calibrationScope:initial.calibrationScope}:{}),...(initial.refinement?{refinement:initial.refinement}:{})}):{phases:[],settings:initialXrdSettings(),weightMode:'counting'}),[name,setName]=useState(String(editing?.parameters.resultName??'')),[confirmed,setConfirmed]=useState(!!editing),[manual,setManual]=useState(!!initial?.settings.anchors),[anchorText,setAnchorText]=useState(initial?.settings.anchors?.anchors.map(a=>[a.two_theta_deg,a.level,a.tolerance].join('\t')).join('\n')??''),[reviewed,setReviewed]=useState(initial?.settings.anchors?.reviewed??false),[preview,setPreview]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[stage,setStage]=useState('starting'),[error,setError]=useState(''),[banks,setBanks]=useState<ImportedXrdScan[]>([]),[bank,setBank]=useState('0'),[importName,setImportName]=useState(''),[inspectionReady,setInspectionReady]=useState(false),[parameterInspectionPending,setInspectionPending]=useState(false);
+ const appliedParameters=useRef(params),discardPending=useRef(false);
+ const hasPendingSetup=!!preview||(params!==appliedParameters.current&&(params.phases.length>0||appliedParameters.current.phases.length>0));
+ const closeSetup=()=>{
+  if(!hasPendingSetup||!choose){onClose();return}
+  if(discardPending.current)return;
+  discardPending.current=true;
+  void choose(t('xrd.discardSetupPrompt'),[{key:'cancel',text:t('xrd.keepEditing')},{key:'discard',text:t('xrd.discardSetup')}]).then(answer=>{
+   discardPending.current=false;
+   if(answer==='discard')onClose();
+  });
+ };
  const cifInspection=useStructureInspection(params.phases),inspectionPending=parameterInspectionPending||cifInspection.pending;
  const [importBusy,setImportBusy]=useState(false);
  const [pilotBusy,setPilotBusy]=useState(false);
@@ -55,6 +69,7 @@ export function XrdPanel({project:p,t,onChange,onClose,sourceSeriesId,calculatio
  const previewPoints=useMemo(()=>previewResult?{source:Array.from(previewResult.x,(x,i)=>({x,y:previewResult.observed[i]})),calculated:Array.from(previewResult.x,(x,i)=>({x,y:previewResult.calculated[i]}))}:null,[previewResult]);
  const native=nativeXrdAvailable(),client=useRef(new XrdClient()),version=useRef(0);
  const source=p.datasets.find(d=>d.id===(p.series.find(s=>s.id===sourceId)?.datasetId??sourceId.replace(/^dataset:/,''))),s=params.settings;
+ const validAngleRange=s.min_angle<s.max_angle;
  const sourceRecord=source?rmrslnRecord(p,source.id):undefined;
  const archiveOnly=!!sourceRecord&&sourceRecord.measurementDatasetId!==source?.id;
  const {datasets,extensions}=p;
@@ -104,7 +119,7 @@ export function XrdPanel({project:p,t,onChange,onClose,sourceSeriesId,calculatio
   return{...params,settings:{...s,anchors:{anchors:rows.map(([two_theta_deg,level,tolerance])=>({two_theta_deg,level,tolerance})),reviewed,independent_of_profile:!!s.decomposition&&independent,source:'APIO user supports'}}};
  };
  const run=async()=>{if(!source)return;cancel();const token=++version.current;setError('');setBusy(true);setStage('starting');try{const parametersNow=structuredClone(resolveXrdParameters(p,parameters(),editing?.id)),snapshot=p,result=await client.current.run(xrdRequest(p,sourceId,parametersNow,editing?.id),setStage);if(version.current===token)setPreview({result,snapshot,sourceId,parameters:parametersNow})}catch(e){if(version.current===token)showError(e)}finally{if(version.current===token)setBusy(false)}};
- const apply=()=>{if(!confirmed||!preview||preview.sourceId!==sourceId)return;try{onChange(editing?'UpdateCalculation':'AddCalculation',q=>{if(!calculationInputsUnchanged(q,preview.snapshot))throw new Error('MATH_PREVIEW_STALE');return applyXrdFit(q,preview.sourceId,preview.parameters,preview.result,name.trim()||t('xrd-fit'),editing?.id)});setPreview(null)}catch(e){showError(e)}};
+ const apply=()=>{if(!confirmed||!preview||preview.sourceId!==sourceId)return;try{onChange(editing?'UpdateCalculation':'AddCalculation',q=>{if(!calculationInputsUnchanged(q,preview.snapshot))throw new Error('MATH_PREVIEW_STALE');return applyXrdFit(q,preview.sourceId,preview.parameters,preview.result,name.trim()||t('xrd-fit'),editing?.id)});appliedParameters.current=params;setPreview(null)}catch(e){showError(e)}};
  const addCif=async(files:FileList|null)=>{if(!files)return;try{if(params.phases.length+files.length>6||Array.from(files).some(f=>f.size>1024*1024))throw new Error('XRD_CIF_LIMIT');const phases=await Promise.all(Array.from(files,async file=>({id:id(),name:file.name.replace(/\.cif$/i,''),text:await file.text()})));setParams(q=>({...q,phases:[...q.phases,...phases]}))}catch(e){showError(e)}};
  const addBank=(scan:ImportedXrdScan,filename:string)=>{
   let created='';onChange('ImportData',q=>{let next=addPairs(q,scan.x.map((x,i)=>({x,y:scan.y[i],errorY:1/Math.sqrt(scan.weights[i])})),filename,{kind:'import',displayName:filename});const d=next.datasets.at(-1)!;created=d.id;next={...next,extensions:{...next.extensions,diffractionRadiation:{...(next.extensions.diffractionRadiation as Record<string,Radiation>|undefined),[d.id]:scan.radiation},datasetUnits:{...(next.extensions.datasetUnits as Record<string,{x:string;y:string}>|undefined),[d.id]:{x:'° 2θ',y:'counts'}}},series:next.series.map(a=>a.datasetId===d.id?{...a,errorBars:{x:false,y:false,capSizePt:3,widthPt:.8,color:a.style.stroke}}:a)};if(!q.datasets.length)next={...next,axes:{x:{...q.axes.x,label:'2θ',unit:'°'},y:{...q.axes.y,label:t('intensity'),unit:'counts'}},viewport:fitContent(next,next.page.widthPx,next.page.heightPx)};return next});
@@ -113,36 +128,49 @@ export function XrdPanel({project:p,t,onChange,onClose,sourceSeriesId,calculatio
  const openScan=async(file:File|undefined)=>{if(!file)return;cancel();const token=++version.current;setError('');setBusy(true);try{if(file.size>16*1024*1024)throw new Error('XRD_IMPORT_SIZE');const bytes=Array.from(new Uint8Array(await file.arrayBuffer()));const result=await client.current.run({action:'read',name:file.name,bytes});if(token!==version.current)return;if(result.length===1)addBank(result[0],file.name);else{setBanks(result);setBank('0');setImportName(file.name)}}catch(e){if(version.current===token)showError(e)}finally{if(version.current===token)setBusy(false)}};
  const options=p.datasets.filter(d=>!index.producers.has(d.id)||index.producers.get(d.id)?.status==='valid').map(d=>[`dataset:${d.id}`,d.name] as [string,string]);
  const chosenSource=source?`dataset:${source.id}`:'',data=preview?xrdData(preview.result):editing?.data?.xrd;
- return <Panel title={t('xrd-fit')} onClose={onClose} t={t} className="analysis-panel xrd-panel" headerControl={!editing&&<OperationSelect operation={'xrd-fit'} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={'xrd-fit'} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions error={error?t(error)===error?`${t(error.split(':')[0])}${error.includes(':')?error.slice(error.indexOf(':')):''}`:t(error):undefined} busy={busy} canRun={!pilotBusy&&!importBusy&&!cifInspection.pending&&!archiveOnly&&!calibrationError&&native&&confirmed&&!!source&&!!params.phases.length&&s.wavelength>0&&(!params.refinement||inspectionReady)&&(!training||training.included_count>=40)} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={confirmed&&preview&&previewPoints?apply:undefined} runLabel={t('run.'+'xrd-fit')} applyLabel={t(editing?'apply':'addResult')} reason={cifInspection.pending?t('cifCheck.pending'):archiveOnly?t('RMRS_ARCHIVE_NOT_MEASUREMENT'):calibrationError?t(calibrationError):!native?t('uiDesktopOnly'):!source?t('noData'):!confirmed?t('uiConfirmXrd'):!params.phases.length?t('uiAddCif'):training&&training.included_count<40?t('XRD_EXCLUSION_TRAINING'):params.refinement&&s.wavelength>0&&!inspectionReady?t('xrd.checkParameters'):t('uiWavelengthRequired')} hint={t('uiResultCurrent')} t={t}/>}>
-
-
-
-  <ParameterGroup title={t('source')}><Select layout="stack" label={t('sourceSeries')} value={chosenSource} items={options.length?options:[['',t('noData')]]} disabled={!!editing||busy||importBusy} onChange={id=>{if(rmrslnRecord(p,id.replace(/^dataset:/,'')))resetRmrsDraft();else{setRmrsDraftId(undefined);setParams(q=>({...q,phases:withoutRmrsCells(q.phases),settings:clearRadiationLines(q.settings)}));}setSourceId(id);setConfirmed(false);onSourcePicked?.(id)}}/>
+ const scanImports=<>
   {!editing&&<FileButton label={t('xrd.import')} accept=".txt,.rasx" disabled={!native||busy||importBusy||inspectionPending} onFiles={files=>void openScan(files?.[0])}/>}
   {banks.length>0&&<><Select label={t('xrd.bank')} value={bank} items={banks.map((b,i)=>[String(i),`${b.bank??i+1}: ${b.x.length} · ${b.x[0]}…${b.x.at(-1)}`])} onChange={setBank}/><button onClick={()=>addBank(banks[Number(bank)],`${importName} · ${Number(bank)+1}`)}>{t('xrd.importBank')}</button></>}
   {!editing&&<RmrslnImport onBusy={setImportBusy} disabled={!native||busy||inspectionPending} t={t} onImport={(result,filename)=>{
    let created='';onChange('ImportData',q=>{const imported=importRmrsln(q,result,filename);created=imported.sourceId;return imported.project});
    if(created){resetRmrsDraft();setSourceId(`dataset:${created}`);onSourcePicked?.(`dataset:${created}`);}
   }}/>}
+ </>;
+ return <Panel title={t('xrd-fit')} onClose={closeSetup} onEscape={()=>{if(!hasPendingSetup||!choose)return false;closeSetup();return true}} t={t} className="analysis-panel xrd-panel" headerControl={!editing&&<OperationSelect operation={'xrd-fit'} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={'xrd-fit'} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions error={error?t(error)===error?`${t(error.split(':')[0])}${error.includes(':')?error.slice(error.indexOf(':')):''}`:t(error):undefined} busy={busy} canRun={!pilotBusy&&!importBusy&&!cifInspection.pending&&!archiveOnly&&validAngleRange&&!calibrationError&&native&&confirmed&&!!source&&!!params.phases.length&&s.wavelength>0&&(!params.refinement||inspectionReady)&&(!training||training.included_count>=40)} onRun={()=>void run()} onCancel={busy?cancel:closeSetup} onApply={confirmed&&preview&&previewPoints?apply:undefined} runLabel={t('run.'+'xrd-fit')} applyLabel={t(editing?'apply':'addResult')} reason={cifInspection.pending?t('cifCheck.pending'):archiveOnly?t('RMRS_ARCHIVE_NOT_MEASUREMENT'):!validAngleRange?t('xrd.angleRangeOrder'):calibrationError?t(calibrationError):!native?t('uiDesktopOnly'):!source?t('noData'):!confirmed?t('uiConfirmXrd'):!params.phases.length?t('uiAddCif'):training&&training.included_count<40?t('XRD_EXCLUSION_TRAINING'):params.refinement&&s.wavelength>0&&!inspectionReady?t('xrd.checkParameters'):t('uiWavelengthRequired')} hint={t('uiResultCurrent')} t={t}/>}>
+
+
+
+  <section className="control-section" aria-label={t('source')}><Select label={t('sourceSeries')} value={chosenSource} items={options.length?options:[['',t('noData')]]} disabled={!!editing||busy||importBusy} onChange={id=>{if(rmrslnRecord(p,id.replace(/^dataset:/,'')))resetRmrsDraft();else{setRmrsDraftId(undefined);setParams(q=>({...q,phases:withoutRmrsCells(q.phases),settings:clearRadiationLines(q.settings)}));}setSourceId(id);setConfirmed(false);onSourcePicked?.(id)}}/>
+  <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) max-content',alignItems:'center',gap:12}}>
+   <Check label={t('xrd.confirmSource')} value={confirmed} onChange={value=>{if(!value)cancel();setConfirmed(value)}}/>
+   <div style={{display:'flex',alignItems:'center',gap:6}}>
+    <FileButton label={t('xrd.addCif')} accept=".cif" multiple onFiles={files=>void addCif(files)}/>
+    {params.phases.length>0&&<span aria-hidden="true" title={t('xrd.cifFilesAdded')} style={{minWidth:'1.25em',textAlign:'center',fontVariantNumeric:'tabular-nums'}}>{params.phases.length}</span>}
+   </div>
+  </div>
+  <span className="visually-hidden" aria-live="polite" aria-atomic="true">{params.phases.length>0?`${t('xrd.cifFilesAdded')}: ${params.phases.length}`:''}</span>
+  <ContextHelp label={t('uiMethodHelp')}>{t('xrd.sourceHint')}</ContextHelp>
+
   {sourceRecord&&<RmrslnReport record={sourceRecord} t={t}/>}
   {archiveOnly&&<p className="analysis-note">{t('RMRS_ARCHIVE_NOT_MEASUREMENT')}</p>}
   {rmrsPlan&&!archiveOnly&&rmrsDraftId!==source?.id&&<RmrslnRecipeReview status={rmrsPlan.status} issueKeys={rmrsPlan.issues.map(issue=>`rmrs.recipe.issue.${issue}`)} details={rmrsPlan.settings?[{labelKey:'rmrs.recipe.range',value:`${rmrsPlan.settings.min_angle} \u2013 ${rmrsPlan.settings.max_angle}`},...(rmrsPlan.settings.wavelength!==undefined?[{labelKey:'rmrs.recipe.wavelength',value:String(rmrsPlan.settings.wavelength)}]:[]),{labelKey:'rmrs.recipe.weights',value:t(`rmrs.recipe.${rmrsPlan.weightMode}`)},...(rmrsPlan.settings.radiation_lines?[{labelKey:'rmrs.recipe.discreteLines',value:String(rmrsPlan.settings.radiation_lines.length)}]:[])]:[]} disabled={busy||importBusy||inspectionPending} onApply={useRmrsDraft} t={t}/>}
   {rmrsDraftId&&rmrsDraftId===source?.id&&<p role="status" className="analysis-note">{t('rmrs.recipe.active')}</p>}
-  <p className="analysis-note">{t('xrd.sourceHint')}</p><Check label={t('xrd.confirmSource')} value={confirmed} onChange={value=>{if(!value)cancel();setConfirmed(value)}}/>
-  </ParameterGroup>
-  <section className="control-section"><h3>{t('xrd.phases')}</h3>
+
+  </section>
+  <section className="control-section">{params.phases.length>0&&<h3>{t('xrd.phases')}</h3>}
    {params.phases.map((phase,i)=>{const cellOption=rmrsCellOptions[i];return <div key={phase.id}>
     <div style={{display:'flex',alignItems:'center',gap:6}}><span style={{flex:1,minWidth:0,overflowWrap:'anywhere'}}>{i+1}. {phase.name}</span><button aria-label={`${t('xrd.remove')}: ${phase.name}`} onClick={()=>setParams(q=>({...q,phases:q.phases.filter(a=>a.id!==phase.id)}))} title={`${t('xrd.remove')}: ${phase.name}`}><X size={16}/></button></div>
     {cellOption&&<RmrslnCellControls option={cellOption} disabled={busy||importBusy||inspectionPending} t={t}
      onChange={updated=>{cancel();setParams(q=>({...q,phases:q.phases.map(a=>a.id===updated.id?updated:a)}));}}/>}
     <StructureInspection phase={phase} inspection={cifInspection} native={native} disabled={busy||importBusy||parameterInspectionPending} t={t}/>
    </div>})}
-   <FileButton label={t('xrd.addCif')} accept=".cif" multiple onFiles={files=>void addCif(files)}/>
+
    {rmrsCellRecord?.curveDatasetIds.some(c=>/^PDSample\/Phase\[/.test(c.path))&&(!params.phases.length||rmrsCellOptions.some(option=>!option))&&<p className="analysis-note">{t('rmrs.cell.hint')}</p>}
   </section>
   <Select label={t('decomposition.method')} value={s.decomposition?.method??'structural'} items={[["structural",t('decomposition.structural')],["pawley","Pawley"],["le-bail","Le Bail"]]} disabled={busy||importBusy||inspectionPending} onChange={method=>changeMethod(method as XrdAnalysisMethod)}/>
   <section className="control-section"><h3>{t('xrd.radiation')}</h3>{s.decomposition&&<Check label={t('spectrum.explicitToggle')} value={!!s.radiation_lines} onChange={toggleRadiationLines}/>}
    {s.radiation_lines?<SpectrumControls lines={s.radiation_lines} onChange={setRadiationLines} disabled={busy||importBusy} t={t}/>:<><NumberField label={t('xrd.wavelength')} value={s.wavelength} min={.1} max={5} onChange={wavelength=>patch({wavelength})}/><Check label={t('xrd.doublet')} value={s.wavelength2!==null} onChange={v=>patch({wavelength2:v?s.wavelength:null})}/>{s.wavelength2!==null&&<><NumberField label={t('xrd.wavelength2')} value={s.wavelength2} min={.1} max={5} onChange={wavelength2=>patch({wavelength2})}/><NumberField label={t('xrd.ratio')} value={s.ratio} min={0} max={100} onChange={ratio=>patch({ratio})}/></>}</>}<Select label={t('xrd.weights')} value={params.weightMode} items={['counting','uncertainty'].map(k=>[k,t('xrd.'+k)])} onChange={v=>setParams(q=>({...q,weightMode:v as XrdParameters['weightMode']}))}/></section>
+  {!editing&&<section className="control-section"><h3>{t('xrd.importScanHeading')}</h3>{scanImports}</section>}
   <details className="control-section" open><summary>{t('xrd.range')}</summary><NumberField label={t('xrd.min')} value={s.min_angle} min={0} max={170} onChange={min_angle=>patch({min_angle})}/><NumberField label={t('xrd.max')} value={s.max_angle} min={0} max={170} onChange={max_angle=>patch({max_angle})}/></details>
   <ExclusionControls ranges={s.excluded_ranges??[]} counts={training} onChange={setExclusions} t={t}/>
   {manual&&hasExclusions&&<p className="analysis-note">{t('xrd.exclusionManualSupports')}</p>}

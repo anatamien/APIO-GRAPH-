@@ -67,7 +67,7 @@ test('MTH-T01/15 actual Worker preview and running cancellation create no histor
 
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/analysis.worker.ts*', async route => { await gate; await route.continue().catch(() => {}); });
+  await page.route(/\/analysis\.worker(?:\.ts(?:\?.*)?|-[\w-]+\.js(?:\?.*)?)$/, async route => { await gate; await route.continue().catch(() => {}); });
   try {
     await panel.getByLabel('Операция', { exact: true }).selectOption('statistics');
     await panel.getByRole('button', { name: analysisRunLabel, exact: true }).click();
@@ -75,7 +75,7 @@ test('MTH-T01/15 actual Worker preview and running cancellation create no histor
     await panel.getByRole('button', { name: 'Отмена', exact: true }).click();
     await expect(panel.getByRole('button', { name: analysisRunLabel, exact: true })).toBeEnabled();
     await expect(panel.getByRole('button', { name: 'Добавить результат', exact: true })).toHaveCount(0);
-  } finally { release(); await page.unroute('**/analysis.worker.ts*'); }
+  } finally { release(); await page.unroute(/\/analysis\.worker(?:\.ts(?:\?.*)?|-[\w-]+\.js(?:\?.*)?)$/); }
   const cancelled = await saved(page);
   expect(cancelled.calculations).toHaveLength(0);
   expect(cancelled.datasets).toHaveLength(1);
@@ -221,4 +221,63 @@ test('MTH editable fit equation adds a Courier New text object', async ({ page }
   expect(project.objects).toHaveLength(1);
   expect(project.objects[0]).toMatchObject({ type: 'text', style: { fontFamily: 'Courier New' }, text: [{ text: 'y = 2*x + 1  ·  control', baseline: 'normal' }] });
   expect(project.calculations).toHaveLength(0);
+});
+
+test('keyboard focus survives Worker validation, preview and applying a result', async ({page})=>{
+  await page.setViewportSize({width:520,height:360});
+  await page.goto('/');await page.getByRole('button',{name:'Новый проект',exact:true}).click();
+  await page.getByRole('button',{name:'Вставить таблицу',exact:true}).click();
+  const importer=page.getByRole('dialog',{name:'Вставить таблицу',exact:true});
+  await importer.getByLabel('Исходный текст',{exact:true}).fill('X;Y\n0;1\n1;3\n2;5\n3;7\n4;9\n5;11\n6;13');
+  await importer.getByRole('button',{name:'Построить',exact:true}).click();await expect(page.getByTestId('chart')).toBeVisible();
+  const panel=await openAnalysis(page);
+  await panel.getByLabel('Операция',{exact:true}).selectOption('savitzky-golay');
+  await numberField(panel,'Окно наблюдений',4);
+  await numberField(panel,'Степень полинома',2);
+  const run=panel.getByRole('button',{name:analysisRunLabel,exact:true});
+  await run.focus();await page.keyboard.press('Enter');
+  await expect(panel.getByRole('alert')).toContainText('нечетным');
+  await expect(run).toBeFocused();
+  await numberField(panel,'Окно наблюдений',5);
+  await run.focus();await page.keyboard.press('Enter');
+  const apply=panel.getByRole('button',{name:'Добавить результат',exact:true});
+  await expect(apply).toBeVisible();await expect(run).toBeFocused();
+  const view=panel.getByRole('button',{name:'Показать предпросмотр',exact:true});
+  await view.focus();await page.keyboard.press('Enter');
+  const plot=panel.locator('.analysis-preview');
+  await expect(plot).toBeInViewport({ratio:.95});
+  expect(await plot.evaluate(svg=>{
+    const body=svg.closest('.panel-body')!.getBoundingClientRect(),r=svg.getBoundingClientRect();
+    return r.top>=body.top-1&&r.bottom<=body.bottom+1;
+  })).toBe(true);
+  const preview=panel.locator('.legacy-analysis-preview');
+  await expect(preview).toBeFocused();
+  await page.screenshot({path: 'test-results/analysis-keyboard-preview.png'});
+  await page.keyboard.press('Tab');
+  await expect(preview.locator('input').first()).toBeFocused();
+  expect((await saved(page)).calculations).toHaveLength(0);
+  await run.focus();
+  await page.keyboard.press('Tab');await page.keyboard.press('Tab');
+  await expect(apply).toBeFocused();await page.keyboard.press('Enter');
+  await expect(apply).toHaveCount(0);await expect(run).toBeFocused();
+  expect((await saved(page)).calculations).toHaveLength(1);
+  let requests=0,release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  const pattern=/\/analysis\.worker(?:\.ts(?:\?.*)?|-[\w-]+\.js(?:\?.*)?)$/;
+  await page.route(pattern,async route=>{requests++;await gate;await route.continue().catch(()=>{})});
+  try{
+    await run.focus();await page.keyboard.press('Enter');
+    const pending=panel.getByRole('button',{name:'Вычисление…',exact:true});
+    await expect(pending).toBeDisabled();await expect(pending).toBeFocused();
+    await expect.poll(()=>requests).toBe(1);
+    // A held request cannot be triggered a second time with Enter.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    const cancel=panel.getByRole('button',{name:'Отмена',exact:true});
+    await expect(cancel).toBeFocused();
+    release();
+    await expect(apply).toBeVisible();
+    await expect(cancel).toBeFocused();
+    expect(requests).toBe(1);
+  }finally{release();await page.unroute(pattern)}
 });

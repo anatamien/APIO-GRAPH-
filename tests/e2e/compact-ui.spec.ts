@@ -65,3 +65,25 @@ test('a rejected axis bound returns to the saved value after leaving the field',
 test('file errors focus their recovery action and Escape closes the dialog',async({page})=>{
  await page.goto('/');await page.locator('input[type=file]').setInputFiles({name:'Broken.aph',mimeType:'application/json',buffer:Buffer.from('{invalid')});const dialog=page.getByRole('alertdialog');await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'Закрыть',exact:true})).toBeFocused();await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
 });
+
+test('operation search opens its only result on Enter without choosing an ambiguous match',async({page},info)=>{
+ await page.setViewportSize({width:520,height:420});
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',theme:'dark'})));
+ const p=addPairs(createProject(),[{x:0,y:1},{x:1,y:2},{x:2,y:4}],'Signal');
+ await page.goto('/');await page.locator('input[type=file]').setInputFiles({name:'Keyboard.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('.app-header').getByRole('button',{name:'Mathematics',exact:true}).click();
+ const panel=page.locator('.analysis-panel');
+ await panel.getByRole('button',{name:'Panel actions',exact:true}).click();
+ const search=panel.getByRole('searchbox',{name:'Find an operation'});
+ await expect(search).toBeFocused();
+ await search.fill('smooth');await expect(panel.locator('.operation-matches button')).toHaveCount(2);
+ await search.press('Enter');await expect(search).toBeFocused();
+ await search.fill('not-an-operation');await search.press('Enter');
+ await expect(panel.getByText('No operations found')).toBeVisible();
+ await search.fill('deriv');await expect(panel.locator('.operation-matches button')).toHaveCount(1);
+ await page.screenshot({path:info.outputPath('operation-search.png')});
+ await search.press('Enter');
+ await expect(panel.getByLabel('Operation',{exact:true})).toHaveValue('derivative',{timeout:2500});
+ await expect(search).not.toBeVisible();
+ await expect(page.locator('.dirty-dot')).toHaveCount(0);
+});

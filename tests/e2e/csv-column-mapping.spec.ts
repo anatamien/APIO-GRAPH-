@@ -1,0 +1,58 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {downloadedGraph} from './projectDownload';
+
+test('plots exact selected CSV columns despite unmapped text',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'measurements.csv',mimeType:'text/csv',buffer:Buffer.from('X,Y,Label\n1,2,A\n2,4,B\n')});
+ const panel=page.locator('.import-panel');
+ await expect(panel.getByText('Rows read: 2 · Valid rows: 2 · Problems: 0')).toBeVisible({timeout:2000});
+ await panel.getByRole('button',{name:'Plot',exact:true}).click();
+ const saved=page.waitForEvent('download');
+ await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const bytes=await readFile((await (await saved).path())!);
+ const project=await downloadedGraph(bytes);
+ const dataset=project.datasets[0];
+ expect(dataset.points.map(({x,y})=>[x,y])).toEqual([[1,2],[2,4]]);
+ expect(Object.values((project.extensions.sourceRows as Record<string,Record<string,number>>)[dataset.id])).toEqual([2,3]);
+});
+test('keeps mapped and structural errors and resets consent when a mapping changes',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ await page.goto('/');
+ const input=page.locator('input[type=file]');
+ await input.setInputFiles({name:'invalid.csv',mimeType:'text/csv',buffer:Buffer.from('X,Y,Z,Label\n1,2,9,A\n2,no,10,B\n3,6,no,C\n4,8,11,D,extra\n')});
+ const panel=page.locator('.import-panel');
+ await panel.locator('.import-advanced > summary').click();
+ await panel.getByLabel('Delimiter',{exact:true}).selectOption(',');
+ await panel.getByLabel('Header row',{exact:true}).selectOption('true');
+ const plot=panel.getByRole('button',{name:'Plot',exact:true});
+ const skip=panel.getByRole('checkbox',{name:/Skip invalid rows/});
+ await expect(panel.getByText('Rows read: 4 · Valid rows: 2 · Problems: 2')).toBeVisible();
+ await expect(plot).toBeDisabled();
+ await skip.check();
+ await expect(plot).toBeEnabled();
+ await panel.getByLabel('Y column 1',{exact:true}).selectOption('2');
+ await expect(skip).not.toBeChecked();
+ await expect(plot).toBeDisabled();
+ await panel.getByRole('button',{name:'Add series',exact:true}).click();
+ await panel.getByLabel('Y column 2',{exact:true}).selectOption('1');
+ await expect(panel.getByText('Rows read: 4 · Valid rows: 1 · Problems: 3')).toBeVisible();
+ await skip.check();
+ await expect(plot).toBeEnabled();
+});
+test('keeps malformed quote errors and validates explicitly selected uncertainties',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ await page.goto('/');
+ const input=page.locator('input[type=file]');
+ await input.setInputFiles({name:'errors.csv',mimeType:'text/csv',buffer:Buffer.from('X,Y,Err,Label\n1,2,0.1,A\n2,4,no,B\n3,6,0.2,B"ad\n')});
+ const panel=page.locator('.import-panel');
+ await panel.locator('.import-advanced > summary').click();
+ await panel.getByLabel('Delimiter',{exact:true}).selectOption(',');
+ await panel.getByLabel('Header row',{exact:true}).selectOption('true');
+ await expect(panel.getByText('Rows read: 3 · Valid rows: 2 · Problems: 1')).toBeVisible();
+ await panel.locator('.uncertainty-mapping summary').click();
+ await panel.locator('.uncertainty-mapping select').nth(0).selectOption('2');
+ await expect(panel.getByText('Rows read: 3 · Valid rows: 1 · Problems: 2')).toBeVisible();
+ await expect(panel.getByRole('button',{name:'Plot',exact:true})).toBeDisabled();
+});

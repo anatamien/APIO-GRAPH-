@@ -76,4 +76,19 @@ export function graphName(tab:GraphTab,unnamed:string):string{
  const name=tab.history.current.project.title.trim();
  return name&&!['Untitled','Untitled.aph','Новый проект','New project'].includes(name)?name:`${unnamed} ${tab.number}`;
 }
+// Distinguish same-named tabs without renaming a source or changing its saved label.
+export function graphDisplayNames(tabs:GraphTab[],unnamed:string):Map<string,{name:string;suffix:string;display:string}>{
+ const names=tabs.map(tab=>graphName(tab,unnamed)), key=(name:string)=>name.toLowerCase();
+ const reserved=new Set(names.map(key)),counts=new Map<string,number>();
+ for(const name of names){const k=key(name);counts.set(k,(counts.get(k)??0)+1)}
+ return new Map(tabs.map((tab,index)=>{
+  const name=names[index];let suffix='';
+  if((counts.get(key(name))??0)>1){
+   let number=tab.number;
+   do{suffix=` (${number++})`}while(reserved.has(key(name+suffix)));
+   reserved.add(key(name+suffix));
+  }
+  return [tab.id,{name,suffix,display:name+suffix}];
+ }));
+}
 export function graphFilename(tab:GraphTab,unnamed:string):string{return graphName(tab,unnamed).replace(/\.(aph|txt|csv|tsv|opj|opju|org)$/i,'')+'.aph'}

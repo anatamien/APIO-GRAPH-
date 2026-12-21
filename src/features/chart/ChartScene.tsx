@@ -10,7 +10,7 @@ import {memo,useMemo,useState,useId} from 'react';
 import {line,curveLinear,curveBasis,curveNatural,curveStep,curveStepBefore,curveStepAfter,symbol,symbolCircle,symbolSquare,symbolTriangle,symbolDiamond,symbolCross,symbolPlus} from 'd3-shape';
 import type {ProjectDocument,Series,Marker,DrawObject,XY,Dash,Point,Viewport,Dataset} from '../../domain/model';
 import {dependencyIndex} from '../../domain/dependencies';
-import {createCoordinates,minorTicks,visibleTicks,formatNumber,anchorPixel,textRotation} from '../../domain/geometry';
+import {createCoordinates,minorTicks,visibleTicks,formatNumber,anchorPixel,textRotation,yAxisTitleInset} from '../../domain/geometry';
 import type {Coordinates} from '../../domain/geometry';
 import {layoutText,calloutRoute} from '../../domain/textGeometry';
 import {screenLinePaths} from './linePaths';
@@ -117,7 +117,7 @@ export const ChartScene=memo(function ChartScene({p,width,height,colorMode='orig
    <g data-target="axis:y"><path visibility={axisDisplay?.y.line===false?'hidden':undefined} d={`M${c.left},${c.top}V${c.bottom}`} stroke="currentColor" strokeWidth={p.axes.y.strokeWidthPt*4/3} fill="none"/>{screen&&<path d={`M${c.left},${c.top}V${c.bottom}`} stroke="transparent" strokeWidth={14}/>}
     <g data-minor-axis="y" stroke="currentColor">{minorTicks(c.yTicks,p.axes.y.minorDivisions,screen?(c.bottom-c.top)/4:Infinity).map((v,i)=><path key={i} d={`M${c.left},${c.y(v)}h-3`}/>)}</g>
     {axisDisplay?.y.numbers!==false&&yt.filter(v=>!axisDisplay?.y.omitMinimum||Math.abs(v-p.viewport.yMin)>Math.abs(p.viewport.yMax-p.viewport.yMin)*1e-10).map(v=><g key={v}><path d={`M${c.left},${c.y(v)}h-5`} stroke="currentColor"/><text x={c.left-10} y={c.y(v)+4} textAnchor="end">{formatNumber(v,p.axes.y)}</text></g>)}
-    <text data-axis-label="y" transform={`translate(17 ${(c.top+c.bottom)/2}) rotate(-90)`} textAnchor="middle" fontSize={p.axes.y.labelSizePt*4/3}>{p.axes.y.label}</text>
+    <text data-axis-label="y" transform={`translate(${yAxisTitleInset(p.axes.y.labelSizePt)} ${(c.top+c.bottom)/2}) rotate(-90)`} textAnchor="middle" fontSize={p.axes.y.labelSizePt*4/3}>{p.axes.y.label}</text>
    </g></>}
    {objs.filter(o=>o.zIndex>=0&&o.type==='table').map(object)}
    {includeLegend&&p.legend.visible&&<g data-target="legend" fontSize={legendStyle?legendStyle.fontSizePt*4/3:undefined} transform={`translate(${anchorPixel(p,p.legend.anchor,c).x},${anchorPixel(p,p.legend.anchor,c).y})`}>{[...p.series].filter(s=>s.visible&&!p.calculations.some(calc=>calc.resultDatasetId===s.datasetId&&calc.status!=='valid')).sort((a,b)=>a.order-b.order).map((s,i)=>{const st=outputStyle(s,p.series.indexOf(s),colorMode);return <g key={s.id} data-target={`series:${s.id}`} transform={`translate(0 ${i*(legendStyle?.lineHeightPx??23)})`}>{s.plot&&s.plot.kind!=='step'&&s.plot.kind!=='stem'?<rect x={0} y={-6} width={26} height={10} stroke={st.stroke} fill={colorMode==='strict-bw'?'url(#hatch)':outputColor(s.plot.fill??s.style.stroke,colorMode)} fillOpacity={s.plot.fillOpacity??.7}/>:s.mode!=='points'&&<line x1={0} x2={26} stroke={st.stroke} strokeWidth={st.strokeWidthPt*4/3} strokeDasharray={dashArray[st.dash]}/>} {(!s.plot||s.plot.kind==='step')&&(effectiveMarkers(p,s)||colorMode==='strict-bw')&&<path d={markerPath(st.markerShape,2.5)} transform="translate(13 0)" fill={st.markerFill} stroke={st.markerStroke}/>}<text x={34} y={4}>{s.name}</text></g>})}</g>}
