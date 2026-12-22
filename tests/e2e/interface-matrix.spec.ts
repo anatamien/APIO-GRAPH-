@@ -1,9 +1,11 @@
 import {test,expect} from '@playwright/test';
 import {addPairs,createProject} from '../../src/domain/model';
 
-for(const [width,height] of [[1280,800],[900,650],[700,500]])test(`interface matrix ${width}x${height}: RU/EN, light/dark/system, 100/125/150% pixel density`,async({browser},info)=>{
- test.setTimeout(120000);const rows=[];
- for(const language of ['ru','en'])for(const theme of ['light','dark','system-light','system-dark'])for(const density of [1,1.25,1.5]){
+// Name each isolated context so timeout and failure reports identify the
+// exact layout combination rather than one cumulative 24-context timeout.
+for(const [width,height] of [[1280,800],[900,650],[700,500]]) {
+ for(const language of ['ru','en'])for(const theme of ['light','dark','system-light','system-dark'])for(const density of [1,1.25,1.5])
+ test(`interface matrix ${width}x${height}: ${language}, ${theme}, ${density*100}%`,async({browser},info)=>{
   const dark=theme==='dark'||theme==='system-dark',largeUI=density>1;
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:density,colorScheme:theme==='system-light'?'light':'dark'});
   const page=await context.newPage(),errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
@@ -29,8 +31,7 @@ for(const [width,height] of [[1280,800],[900,650],[700,500]])test(`interface mat
      await current.getByRole('button',{name:en?'Close':'Закрыть',exact:true}).click();
     }
    }
-   expect(errors).toEqual([]);rows.push({width,height,language,theme,density,largeUI,passed:true});
+   expect(errors).toEqual([]);
   }finally{await context.close()}
- }
- await info.attach('matrix.json',{body:JSON.stringify(rows,null,2),contentType:'application/json'});
-});
+ });
+}

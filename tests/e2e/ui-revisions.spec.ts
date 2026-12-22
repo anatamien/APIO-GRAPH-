@@ -70,7 +70,11 @@ test('compact palettes retain exact custom colors and line-only keeps snap candi
  const inspector=page.locator('.inspector');await expect(inspector).toBeVisible();await expect(inspector.locator('.color-picker').first().locator(':scope > .swatches button')).toHaveCount(8);
  const color=inspector.locator('.color-picker').first();await color.locator('summary').click();await color.getByLabel('Цвет HEX',{exact:true}).fill('#123ABC');await color.getByLabel('Цвет HEX',{exact:true}).press('Enter');
  await inspector.getByLabel('Показывать точки',{exact:true}).uncheck();await expect(page.locator('[data-point]')).toHaveCount(0);let result=await saved(page);expect(result.datasets).toEqual(p.datasets);expect(result.series[0].style.stroke).toBe('#123ABC');expect(result.series[0].mode).toBe('line');expect(result.viewport).toEqual(p.viewport);
- await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await expect(page.getByRole('tooltip')).toBeVisible();await inspector.getByLabel('Показывать точки',{exact:true}).check();await expect(page.locator('[data-point]')).toHaveCount(2);result=await saved(page);expect(result.datasets).toEqual(p.datasets);
+ // The inspector changes the canvas width. Hover the input point as rendered
+ // in the current line-only layout rather than its old marker screen position.
+ const line=page.locator(`[data-series="${p.series[0].id}"] > path`).first();
+ const target=await line.evaluate((el:SVGPathElement)=>{const first=el.getPointAtLength(0),toScreen=el.getScreenCTM();if(!toScreen)throw Error('Missing line transform');const {x,y}=first.matrixTransform(toScreen);return {x,y}});
+ await page.mouse.move(target.x,target.y);await expect(page.getByRole('tooltip')).toBeVisible();await inspector.getByLabel('Показывать точки',{exact:true}).check();await expect(page.locator('[data-point]')).toHaveCount(2);result=await saved(page);expect(result.datasets).toEqual(p.datasets);
 });
 
 test('callout connector never crosses actual rotated multiline glyph bounds, including exported SVG',async({page})=>{

@@ -74,9 +74,16 @@ for(const [width,height] of [[1280,800],[900,650],[700,500]])test(`left tools re
  for(const button of await page.locator('header>button').all()){const b=(await button.boundingBox())!;expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(width)}
 });
 for(const theme of ['light','dark'] as const)test(`${theme} uses shared typography and leaves scientific SVG and data unchanged`,async({page})=>{
- const p=await load(page);const before=await page.getByTestId('chart').innerHTML();await header(page,'Настройки').click();await page.getByLabel('Тема',{exact:true}).selectOption(theme);await page.getByRole('button',{name:'Закрыть',exact:true}).click();await header(page,'Свойства графика').click();
+ const p=await load(page),chart=page.getByTestId('chart'),properties=header(page,'Свойства графика');
+ const width=async()=>{const v=(await chart.getAttribute('viewBox'))!.split(' ').map(Number);return v[2]===(await chart.boundingBox())!.width?v[2]:null};
+ const full=(await chart.boundingBox())!.width;
+ await properties.click();
+ await expect.poll(async()=>{const w=await width();return w!==null&&w<full}).toBe(true);
+ const docked=await width(),before=await chart.innerHTML();
+ await header(page,'Настройки').click();await page.getByLabel('Тема',{exact:true}).selectOption(theme);await page.getByRole('button',{name:'Закрыть',exact:true}).click();await header(page,'Свойства графика').click();
  await expect(page.locator('.panel-header h2')).toHaveCSS('font-size','15px');await expect(page.locator('.graph-properties')).toHaveCSS('width','348px');if(theme==='dark')await expect(page.locator('.app')).toHaveCSS('background-color','rgb(0, 0, 0)');
- expect(await page.getByTestId('chart').innerHTML()).toBe(before);expect((await saved(page)).datasets).toEqual(p.datasets);
+ await expect.poll(width).toBe(docked);
+ await expect.poll(()=>chart.innerHTML()).toBe(before);expect((await saved(page)).datasets).toEqual(p.datasets);
 });
 for(const language of ['ru','en'])test(`visual journal labels and legend roundtrip/export remain correct (${language})`,async({page},info)=>{
  await page.addInitScript(language=>localStorage.setItem('apio.settings',JSON.stringify({language,theme:'light'})),language);
