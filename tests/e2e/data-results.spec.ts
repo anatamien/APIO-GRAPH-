@@ -152,3 +152,22 @@ for(const theme of ['light','dark','system'] as const)for(const language of ['ru
  const overflow=await page.locator('.data-results-panel').evaluate(el=>el.scrollWidth>el.clientWidth);expect(overflow).toBe(false);await expect(tree).toBeVisible();
  const collapse=page.locator('.panel-header button').first();await collapse.click();await expect(page.locator('.data-results-panel')).toHaveAttribute('data-collapsed','true');await collapse.click();await expect(tree).toBeVisible();
 });
+
+test('renaming a result restores focus to the action after Escape and Apply',async({page})=>{
+ const p=fixture();await load(page,p);await openTree(page);
+ const actions=await menu(page,p,`calculation:${p.calculations[4].id}`);
+ const rename=actions.getByRole('menuitem',{name:/Rename|^\u041f\u0435\u0440\u0435\u0438\u043c\u0435\u043d\u043e\u0432\u0430\u0442\u044c$/});
+ await rename.press('Enter');
+ const input=page.locator('.result-details form input');
+ await expect(input).toBeFocused();
+ await input.fill('discarded');
+ await input.press('Escape');
+ await expect(rename).toBeFocused();
+ await rename.press('Enter');
+ await expect(input).toHaveValue('integral');
+ await input.fill('Confirmed area');
+ await input.press('Enter');
+ await expect(input).toHaveCount(0);
+ await expect(rename).toBeFocused();
+ expect((await save(page)).calculations[4].parameters.resultName).toBe('Confirmed area');
+});
