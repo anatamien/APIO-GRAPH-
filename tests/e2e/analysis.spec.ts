@@ -190,7 +190,13 @@ test('MTH-T10 scalar statistics and bounded integral persist without adding dupl
   await panel.getByLabel('Операция', { exact: true }).selectOption('integral');
   await panel.getByLabel('Выбор наблюдений', { exact: true }).selectOption('x');
   await panel.getByLabel('X от', { exact: true }).fill('0.25');
-  await panel.getByLabel('X до', { exact: true }).fill('1.5');
+  await panel.getByLabel('X до', { exact: true }).fill('3');
+  const run=panel.getByRole('button',{name:analysisRunLabel,exact:true});
+  await expect(run).toBeDisabled();
+  await expect(panel.locator('.analysis-disabled-reason')).toBeVisible();
+  await panel.locator('.analysis-grid input[inputmode=decimal]').last().fill('1.5');
+  await expect(run).toBeEnabled();
+  await expect(panel.locator('.analysis-disabled-reason')).toHaveCount(0);
   await calculate(panel);
   await expect(summaryValue(panel, 'Интеграл')).toHaveText('2.1875');
   await panel.getByRole('button', { name: 'Добавить результат', exact: true }).click();

@@ -182,8 +182,14 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     return text.trim() ? Number(text.trim().replace(',', '.')) : (fallback ?? NaN);
   }
   const xMin=draftNumber(minText,bounds[0]),xMax=draftNumber(maxText,bounds[1]);
-  const invalidX=Boolean(dataset?.points.length)&&selection==='x'&&
-    (!Number.isFinite(xMin)||!Number.isFinite(xMax)||xMin>xMax||(kind==='integral'&&xMin===xMax));
+  let xRangeError: 'MATH_RANGE' | 'MATH_RANGE_OUTSIDE' | undefined;
+  if (dataset?.points.length && selection === 'x') {
+    if (!Number.isFinite(xMin) || !Number.isFinite(xMax) || xMin > xMax || (kind === 'integral' && xMin === xMax)) {
+      xRangeError = 'MATH_RANGE';
+    } else if (kind === 'integral' && (xMin < bounds[0] || xMax > bounds[1])) {
+      xRangeError = 'MATH_RANGE_OUTSIDE';
+    }
+  }
   function parameters(): Record<string, unknown> {
     const parse = (text: string, code: string, fallback?: number) => {
       const value=draftNumber(text,fallback);
@@ -261,7 +267,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     scroll.scrollTop+=target.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
   }
   const dirty = project.calculations.filter(c => c.status !== 'valid');
-  return <Panel title={t(kind)} onClose={onClose} t={t} className="analysis-panel" headerControl={!editing&&<OperationSelect operation={kind} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={kind} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions previewLink={preview?{id:previewId,show:showPreview}:undefined} retainRunFocus error={error?t(error):undefined} busy={busy} canRun={!!dataset?.points.length&&!invalidX} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview?addResult:undefined} runLabel={t('run.'+kind)} applyLabel={t(editing?'apply':'addResult')} reason={t(invalidX?'MATH_RANGE':'noData')} hint={t('uiResultCurrent')} t={t}/>}>
+  return <Panel title={t(kind)} onClose={onClose} t={t} className="analysis-panel" headerControl={!editing&&<OperationSelect operation={kind} onChange={onOperation} t={t}/>} headerActions={(!editing||onDataResults)?<OperationMenu operation={kind} onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>:undefined} footer={<AnalysisActions previewLink={preview?{id:previewId,show:showPreview}:undefined} retainRunFocus error={error?t(error):undefined} busy={busy} canRun={!!dataset?.points.length&&!xRangeError} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview?addResult:undefined} runLabel={t('run.'+kind)} applyLabel={t(editing?'apply':'addResult')} reason={t(xRangeError??'noData')} hint={t('uiResultCurrent')} t={t}/>}>
 
     {!editing&&<button type="button" className="file-picker" onClick={()=>onOperation('xrd-fit')}>{t('uiXrdNavigation')}</button>}
     <ParameterGroup title={t('source')}>
