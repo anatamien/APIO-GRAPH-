@@ -73,3 +73,22 @@ for(const format of ['svg','png','jpeg'])test(`full export ${format} includes co
 for(const theme of ['light','dark','system'])for(const language of ['ru','en'])for(const width of [600,1440])test(`signal panel layout ${theme}/${language}/${width}`,async({page})=>{
  await page.setViewportSize({width,height:940});await page.emulateMedia({colorScheme:'dark'});await page.addInitScript(({theme,language})=>localStorage.setItem('apio.settings',JSON.stringify({theme,language,largeUI:true})),{theme,language});await load(page,confirmed());await head(page,language==='ru'?'Математика':'Mathematics').click();const panel=page.locator('.analysis-panel');await panel.getByLabel(language==='ru'?'Операция':'Operation',{exact:true}).selectOption('area');await expect(panel).toBeVisible();expect(await panel.locator('.panel-body').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);const paper=await page.locator('[data-canvas-paper]').evaluate(e=>getComputedStyle(e).fill);expect(paper).toBe(theme==='light'?'rgb(255, 255, 255)':'rgb(0, 0, 0)');if(theme==='system'){await page.emulateMedia({colorScheme:'light'});await expect.poll(()=>page.locator('[data-canvas-paper]').evaluate(e=>getComputedStyle(e).fill)).toBe('rgb(255, 255, 255)')}
 });
+
+test('a reopened peak table visibly identifies its retained measurements as outdated',async({page})=>{
+ let p=source();
+ p=applySignalResult(p,p.series[0].id,'peaks',{},calculatePreview('peaks',p.datasets[0].points,{}),'Saved peaks');
+ p=editPoint(p,p.datasets[0].id,p.datasets[0].points[20].id,{x:2,y:12});
+ expect(p.calculations[0].status).toBe('outdated');
+ await load(page,p);
+ const panel=await open(page,'peaks');
+ await panel.getByRole('button',{name:'Действия панели',exact:true}).click();
+ await panel.getByRole('menuitem',{name:'Данные и результаты',exact:true}).click();
+ await page.locator(`[data-node="calculation:${p.calculations[0].id}"]`).click();
+ await page.getByRole('button',{name:'Изменить параметры обработки',exact:true}).click();
+ await expect(panel.getByText('Последний подтвержденный результат · Требует пересчета',{exact:true})).toBeVisible();
+ await expect(panel.locator('tr[data-peak-index]')).not.toHaveCount(0);
+ await panel.getByRole('button',{name:analysisRunLabel,exact:true}).click();
+ await panel.getByRole('button',{name:'Применить',exact:true}).click();
+ await expect(panel.getByText('Последний подтвержденный результат · Актуален',{exact:true})).toBeVisible();
+ expect((await save(page)).calculations[0].data?.peaks?.some(peak=>peak.y===12)).toBe(true);
+});

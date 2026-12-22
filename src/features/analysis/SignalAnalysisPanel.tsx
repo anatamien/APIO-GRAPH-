@@ -109,6 +109,6 @@ export function SignalAnalysisPanel({project:p,onChange,t,onClose,sourceSeriesId
   {preview&&<div className="signal-preview" aria-label={t('preview')}><Summary summary={preview.result.summary} t={t}/><Field label={t('name')}><input value={name} onChange={e=>setName(e.target.value)} placeholder={`${t(operation)} · ${dataset?.name??''}`}/></Field></div>}
   {operation==='area'&&!preview&&confirmed&&<div className="signal-preview"><p className="analysis-note">{t('signal.confirmed')} · {t(`data.${confirmed.status}`)}</p><Summary summary={confirmed.summary} t={t}/></div>}
   {operation==='area'&&(preview||confirmed)&&<p className="analysis-note">{t('unit')}: {dataset?`${datasetUnits(p,dataset.id).x||'X'} × ${datasetUnits(p,dataset.id).y||'Y'}`:'X × Y'}</p>}
-  {peaks&&<>{!preview&&<p className="analysis-note">{t('signal.confirmed')}</p>}<PeakResultsTable peaks={peaks} t={t} onReveal={peak=>{const old=interaction?.getSnapshot();if(old)interaction?.set({...old,highlight:peak});onRevealPeak?.(peak)}}/></>}
+  {peaks&&<>{!preview&&confirmed&&<p className="analysis-note">{t('signal.confirmed')} · {t(`data.${confirmed.status}`)}</p>}<PeakResultsTable peaks={peaks} t={t} onReveal={peak=>{const old=interaction?.getSnapshot();if(old)interaction?.set({...old,highlight:peak});onRevealPeak?.(peak)}}/></>}
  </Panel>;
 }
