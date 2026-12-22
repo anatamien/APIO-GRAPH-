@@ -13,6 +13,7 @@ import type {ColorMode} from '../chart/ChartScene';
 import {courierAvailable,textOverflow} from './preflight';
 import {createExportSize,displayExportSize,editExportSide,setExportUnits,setExportDpi,lockExportAspect} from '../../domain/exportDimensions';
 addTranslations({uiExportFile:['Файл и цвета','File and colors'],uiExportSize:['Размер изображения','Image size'],uiExportAppearance:['Оформление','Appearance']});
+addTranslations({uiExportBwBackground:['В строгом чёрно-белом режиме непрозрачный фон всегда белый.','Strict black & white uses a white background for opaque images.']});
 export function ExportPanel({project:p,t,onClose,onMessage,notice}:{project:ProjectDocument;notice:string;t:T;onClose:()=>void;onMessage:(s:string)=>void}){
  const initial=useMemo(()=>{const stored=p.extensions.exportProfile as {format?:string;mode?:ColorMode;dpi?:number;quality?:number;transparent?:boolean}|undefined;if(stored&&['png','jpeg','svg'].includes(stored.format??'')&&['original','grayscale','strict-bw'].includes(stored.mode??'')&&typeof stored.dpi==='number'&&stored.dpi>=36&&stored.dpi<=2400)return{format:stored.format!,mode:stored.mode!,size:{...createExportSize(p.page.widthPx,p.page.heightPx),dpi:stored.dpi},quality:stored.quality??92,transparent:stored.transparent??false};return exportPreferences()},[]);
  const [format,setFormat]=useState<string>(initial?.format??'png'),[mode,setMode]=useState<ColorMode>(initial?.mode??'original'),[size,setSize]=useState(()=>initial?.size??createExportSize(p.page.widthPx,p.page.heightPx)),[transparent,setTransparent]=useState(initial?.transparent??false),[background,setBackground]=useState(p.page.background),[quality,setQuality]=useState(initial?.quality??92),[error,setError]=useState(''),[busy,setBusy]=useState(false),[url,setUrl]=useState(''),[fontAllowed,setFontAllowed]=useState(false);
@@ -46,8 +47,8 @@ export function ExportPanel({project:p,t,onClose,onMessage,notice}:{project:Proj
   <p className="muted">{t('memory')}: {(w*h*4/1024/1024).toFixed(1)}</p>
   </ParameterGroup><ParameterGroup title={t('uiExportAppearance')}>
   <Check label={t('transparent')} value={transparent&&format!=='jpeg'} disabled={format==='jpeg'} onChange={setTransparent}/>
-  {format==='jpeg'&&<p className="notice">{t('jpegBackground')}</p>}
-  <ColorPicker label={t('background')} value={background} onChange={setBackground} t={t}/>
+  {format==='jpeg'&&mode!=='strict-bw'&&<p className="notice">{t('jpegBackground')}</p>}
+  {mode==='strict-bw'?<p className="notice">{t('uiExportBwBackground')}</p>:<ColorPicker label={t('background')} value={background} onChange={setBackground} t={t}/>}
   {format==='jpeg'&&<NumberField label={t('quality')} value={quality} min={60} max={100} step={1} onChange={setQuality}/>}
   {!fontFound&&<><p className="notice">{t('fontMissing')}</p><Check label={t('fontSubstitute')} value={fontAllowed} onChange={setFontAllowed}/></>}
   </ParameterGroup>
