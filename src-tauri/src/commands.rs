@@ -514,6 +514,41 @@ fn table_extension(requested: Option<&str>) -> Result<String, String> {
     }
 }
 
+fn image_dialog_name(encoded: Option<&str>, extension: &str) -> String {
+    let decoded = encoded
+        .filter(|value| value.len() <= 1200)
+        .and_then(|value| {
+            percent_encoding::percent_decode_str(value)
+                .decode_utf8()
+                .ok()
+        });
+    let stem = decoded.as_deref().filter(|value| {
+        let first = value
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .trim_end()
+            .to_ascii_uppercase();
+        let reserved = matches!(first.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+            || ["COM", "LPT"].iter().any(|prefix| {
+                first.strip_prefix(*prefix).is_some_and(|rest| {
+                    matches!(
+                        rest,
+                        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                    )
+                })
+            });
+        !value.is_empty()
+            && value.chars().count() <= 100
+            && !value.ends_with(['.', ' '])
+            && !value
+                .chars()
+                .any(|c| c.is_control() || "<>:\"/\\|?*".contains(c))
+            && !reserved
+    });
+    format!("{}.{extension}", stem.unwrap_or("chart"))
+}
+
 async fn save_export(
     app: AppHandle,
     window: WebviewWindow,
@@ -532,6 +567,17 @@ async fn save_export(
         image_extension(requested)?
     };
     let bytes = request_bytes(&request, &access)?;
+    let suggested_name = if table {
+        format!("peaks.{extension}")
+    } else {
+        image_dialog_name(
+            request
+                .headers()
+                .get("x-apio-image-name")
+                .and_then(|v| v.to_str().ok()),
+            &extension,
+        )
+    };
     let selected = app
         .dialog()
         .file()
@@ -544,10 +590,7 @@ async fn save_export(
             },
             &[extension.as_str()],
         )
-        .set_file_name(format!(
-            "{}.{extension}",
-            if table { "peaks" } else { "chart" }
-        ))
+        .set_file_name(suggested_name)
         .blocking_save_file();
     let Some(selected) = selected else {
         return Ok(None);
@@ -616,6 +659,33 @@ pub async fn clear_recovery(app: AppHandle, window: WebviewWindow) -> Result<(),
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_image_dialog_name_uses_a_safe_decoded_basename() {
+        assert_eq!(image_dialog_name(Some("Scan-A"), "svg"), "Scan-A.svg");
+        assert_eq!(
+            image_dialog_name(Some("%D0%9E%D0%BF%D1%8B%D1%82%201"), "png"),
+            "Опыт 1.png"
+        );
+        assert_eq!(image_dialog_name(Some("_NUL"), "png"), "_NUL.png");
+        for unsafe_value in [
+            "../scan",
+            "a%5Cb",
+            "%FF",
+            ".",
+            "NUL.more",
+            "COM%C2%B9",
+            "%00",
+            "Scan%20",
+        ] {
+            assert_eq!(image_dialog_name(Some(unsafe_value), "jpeg"), "chart.jpeg");
+        }
+        assert_eq!(image_dialog_name(None, "jpeg"), "chart.jpeg");
+        assert_eq!(
+            image_dialog_name(Some(&"x".repeat(101)), "png"),
+            "chart.png"
+        );
+    }
+
     #[test]
     fn selected_origin_is_readable_but_cannot_be_overwritten_as_a_project() {
         let directory = tempfile::tempdir().unwrap();
