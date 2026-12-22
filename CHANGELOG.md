@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.4 - 2026-12-22
+
+### Русский
+
+- При сохранении отдельных копий одноименные графики получают разные имена. После закрытия всех вкладок новый проект не наследует путь старого APH.
+- Ручной диапазон оси начинается с видимых границ. Undo переноса подписи сохраняет масштаб, а при смене области построения свойства открываются для нужной кривой.
+- Ctrl+S сохраняет введенное в числовую ячейку значение или объясняет ошибку. Проблемные файлы пакетного импорта легче найти по строке и столбцу.
+- Интеграл и производная показывают единицы выбранного набора. В редакторе осей появилась подсказка, как вывести единицы на график и в экспорт.
+- Проверены повторное открытие APH, восстановление вкладок и экспорт SVG в заданном размере. Методы расчета и формат APH не менялись.
+
+### English
+
+- Separate copies of same-named graphs get distinct filenames. Closing all tabs clears the old workspace's save path.
+- Manual axis limits start from the current view. Undoing an annotation move keeps the zoom, and switching plot areas retargets the open series editor.
+- Ctrl+S commits a valid active measurement cell or explains why it cannot save. Batch import reports the row and column when it can identify a data error.
+- Integral and derivative previews use the selected dataset's units. The axis editor explains how to display units on the plot and in exported figures.
+- APH reopening, tab recovery, and physical-size SVG export were verified. Numerical methods and the APH format are unchanged.
+
 ## 1.5.3 - 2026-12-22
 
 ### English
