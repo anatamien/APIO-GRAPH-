@@ -44,3 +44,19 @@ test('locked table merge controls clearly stay disabled for a selected range',as
 test('custom table creation and data snapshots reject invalid numeric drafts and retain Cancel',async({page})=>{
  const p=signal();p.schemaVersion='1.2.0';p.objects=[tableObject([{mode:'page',pageX:.2,pageY:.2}],makeDiagramTable(2,2))];await load(page,p);await page.locator('.toolbar').hover();await page.locator('[data-tool="table"]').click();const picker=page.getByRole('dialog',{name:'Create table',exact:true});await picker.getByText('Custom size…',{exact:true}).click();await picker.getByLabel('Rows',{exact:true}).fill('0');await picker.getByLabel('Rows',{exact:true}).press('Tab');await expect(picker.getByRole('button',{name:'Create table',exact:true})).toBeDisabled();await picker.getByRole('button',{name:'Close',exact:true}).click();await page.locator('[data-table-cell="0"] rect').dblclick({position:{x:12,y:12}});await page.keyboard.press('Escape');const editor=page.locator('.diagram-table-editor');await editor.getByText('Appearance',{exact:true}).click();await editor.getByRole('button',{name:'Insert values from data',exact:true}).click();const snapshot=page.getByRole('dialog',{name:'Insert values from data',exact:true});await snapshot.getByLabel('Point count',{exact:true}).fill('0');await snapshot.getByLabel('Point count',{exact:true}).press('Tab');await expect(snapshot.getByRole('button',{name:'Apply',exact:true})).toBeDisabled();await snapshot.getByRole('button',{name:'Cancel',exact:true}).click();await expect(snapshot).toHaveCount(0);await expect(page.locator('[data-object]')).toHaveCount(1);
 });
+
+test('compact histogram can jump straight from its footer to the rendered preview',async({page})=>{
+ await page.setViewportSize({width:520,height:360});
+ await load(page,signal());await header(page,'Mathematics').click();
+ await page.getByLabel('Operation',{exact:true}).selectOption('histogram');
+ const panel=page.locator('.histogram-panel'),body=panel.locator('.panel-body');
+ await panel.getByRole('button',{name:'Build histogram',exact:true}).press('Enter');
+ await expect(panel.getByRole('button',{name:'Open in a new tab',exact:true})).toBeVisible();
+ const before=await body.evaluate(el=>el.scrollTop);
+ await panel.getByRole('button',{name:'View preview',exact:true}).press('Enter');
+ const preview=panel.getByRole('region',{name:'Preview',exact:true});
+ await expect(preview).toBeFocused();
+ await expect.poll(()=>body.evaluate(el=>el.scrollTop)).toBeGreaterThan(before);
+ await expect(preview.getByRole('img').first()).toBeInViewport();
+ await expect(page.getByRole('tab')).toHaveCount(1);
+});

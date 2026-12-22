@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {ProjectDocument,CalculationKind} from '../../domain/model';
 import {MathError,type CalculationResult} from '../../domain/math';
 import {dependencyIndex} from '../../domain/dependencies';
@@ -49,7 +49,15 @@ export function HistogramPanel({project:p,t,onChange,onClose,sourceSeriesId,calc
   }catch(e){showError(e)}
  };
  const recompute=async()=>{const snapshot=p,token=++version.current;setBusy(true);setError('');try{const response=await client.current.run({type:'recompute',project:snapshot});if(token===version.current&&response.type==='recompute'){if(!calculationInputsUnchanged(latest.current,snapshot))throw new MathError('MATH_PREVIEW_STALE');onChange('recalculate',q=>response.patches?applyCalculationPatches(q,snapshot,response.patches):q)}}catch(e){if(token===version.current)showError(e)}finally{if(token===version.current)setBusy(false)}};
- return <Panel title={t('histogram')} onClose={onClose} t={t} className="analysis-panel histogram-panel" headerControl={!editing&&<OperationSelect operation="histogram" onChange={onOperation} t={t}/>} headerActions={<OperationMenu operation="histogram" onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>} footer={<AnalysisActions busy={busy} canRun={!!source?.points.length} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview&&graph?apply:undefined} canApply={!!editing||!!onCreateGraph} runLabel={t('uiHistogramBuild')} applyLabel={t(editing?'apply':'uiHistogramOpen')} reason={t('noData')} hint={!editing?t('uiHistogramDestination'):t('uiResultCurrent')} error={error?t(error):undefined} t={t}/>}>
+ const previewId=useId(),previewRegion=useRef<HTMLElement>(null);
+ const showPreview=()=>{
+  const region=previewRegion.current,scroll=region?.closest('.panel-body');
+  if(!region||!scroll)return;
+  region.focus({preventScroll:true});
+  const chart=region.querySelector('svg')??region;
+  scroll.scrollTop+=chart.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+ };
+ return <Panel title={t('histogram')} onClose={onClose} t={t} className="analysis-panel histogram-panel" headerControl={!editing&&<OperationSelect operation="histogram" onChange={onOperation} t={t}/>} headerActions={<OperationMenu operation="histogram" onChange={onOperation} onDataResults={onDataResults} t={t} canChange={!editing}/>} footer={<AnalysisActions previewLink={preview&&graph?{id:previewId,show:showPreview}:undefined} busy={busy} canRun={!!source?.points.length} onRun={()=>void run()} onCancel={busy?cancel:onClose} onApply={preview&&graph?apply:undefined} canApply={!!editing||!!onCreateGraph} runLabel={t('uiHistogramBuild')} applyLabel={t(editing?'apply':'uiHistogramOpen')} reason={t('noData')} hint={!editing?t('uiHistogramDestination'):t('uiResultCurrent')} error={error?t(error):undefined} t={t}/>}>
   <ParameterGroup title={t('source')}><Select layout="stack" label={t('sourceSeries')} value={sourceId} items={options.length?options:[['',t('noData')]]} onChange={id=>{setSourceId(id);onSourcePicked?.(id)}} disabled={!!editing}/></ParameterGroup>
   <ParameterGroup title={t('uiDistribution')}>
   <SegmentControl label={t('histogramField')} value={field} items={['x','y'].map(f=>[f,f.toUpperCase()])} onChange={setField}/>
@@ -58,7 +66,7 @@ export function HistogramPanel({project:p,t,onChange,onClose,sourceSeriesId,calc
   <Select label={t('histogramNormalization')} value={normalization} items={['count','probability','density'].map(v=>[v,t(v==='count'?'histogramCount':v==='probability'?'histogramProbability':'histogramDensity')])} onChange={setNormalization}/>
   <ContextHelp label={t('uiMethodHelp')}>{t('histogramAutoHint')} {t('histogramBoundary')}</ContextHelp>
   </ParameterGroup>
-  {preview&&graph&&<ParameterGroup title={t('preview')}><svg role="img" aria-label={t('histogramPreview')} width="100%" viewBox="0 0 480 280"><ChartScene p={{...graph,legend:{...graph.legend,visible:false},page:{...graph.page,paddingPx:38}}} width={480} height={280} screen/></svg><dl className="analysis-summary"><dt>{t('histogramObservations')}</dt><dd>{preview.result.summary.n}</dd><dt>{t('histogramBins')}</dt><dd>{preview.result.summary.bins}</dd><dt>{t('histogramRange')}</dt><dd>{String(preview.result.summary.binMin)} … {String(preview.result.summary.binMax)}</dd></dl><Field label={t('name')}><input value={name} onChange={e=>setName(e.target.value)}/></Field></ParameterGroup>}
+  {preview&&graph&&<section id={previewId} ref={previewRegion} className="parameter-group" aria-label={t('preview')} tabIndex={-1}><h3>{t('preview')}</h3><div className="parameter-group-body"><svg role="img" aria-label={t('histogramPreview')} width="100%" viewBox="0 0 480 280"><ChartScene p={{...graph,legend:{...graph.legend,visible:false},page:{...graph.page,paddingPx:38}}} width={480} height={280} screen/></svg><dl className="analysis-summary"><dt>{t('histogramObservations')}</dt><dd>{preview.result.summary.n}</dd><dt>{t('histogramBins')}</dt><dd>{preview.result.summary.bins}</dd><dt>{t('histogramRange')}</dt><dd>{String(preview.result.summary.binMin)} … {String(preview.result.summary.binMax)}</dd></dl><Field label={t('name')}><input value={name} onChange={e=>setName(e.target.value)}/></Field></div></section>}
   {p.calculations.some(c=>c.status!=='valid')&&<button disabled={busy} onClick={()=>void recompute()}>{t('recalculate')}</button>}
  </Panel>;
 }
