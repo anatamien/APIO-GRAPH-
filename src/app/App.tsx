@@ -268,7 +268,12 @@ export function App(){
    if(e.key==='Escape'&&encodingFile){e.preventDefault();setEncodingFile(null);return}
    if(decision)return;
    if(mod&&e.key.toLowerCase()==='w'&&!launcher){e.preventDefault();void closeTab(active.id);return}
-   if(mod&&e.key==='Tab'&&!launcher){e.preventDefault();const tabs=workspace.current.tabs,index=tabs.findIndex(tab=>tab.id===active.id);switchTab(tabs[(index+(e.shiftKey?tabs.length-1:1))%tabs.length].id);return}
+   if(mod&&e.key==='Tab'&&!launcher){
+    e.preventDefault();const tabs=workspace.current.tabs,index=tabs.findIndex(tab=>tab.id===active.id),nextId=tabs[(index+(e.shiftKey?tabs.length-1:1))%tabs.length].id;
+    const focused=document.activeElement,fromTab=focused instanceof HTMLElement&&!!focused.closest('.document-tab');
+    void switchTab(nextId).then(()=>{if(fromTab)requestAnimationFrame(()=>{if(workspace.current.activeId===nextId&&(document.activeElement===focused||document.activeElement===document.body))document.getElementById(`graph-tab-${nextId}`)?.focus()})});
+    return;
+   }
    if(preview!==null){if(e.key==='Escape'){e.preventDefault();setPreview(null)}return}
    if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();void save(e.shiftKey);return}
    if(e.key==='F9'&&!launcher&&!decision){e.preventDefault();fitGraph();return}
