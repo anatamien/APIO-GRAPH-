@@ -9,7 +9,7 @@ permissions:
 jobs:
   qualify:
     if: github.repository == 'anatamien/APIO-GRAPH-'
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 20
     env:
       SOURCE_SHA: 63cfd939928c396ddd0f1b4e850d18a37df8dd38
