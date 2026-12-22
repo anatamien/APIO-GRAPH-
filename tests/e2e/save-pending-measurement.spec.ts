@@ -1,0 +1,33 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {createProject,addPairs,id} from '../../src/domain/model';
+import {writeWorkspace,readWorkspace} from '../../src/features/workspace/archive';
+
+test('Ctrl+S includes a pending measurement edit without changing other tabs',async({page})=>{
+ const tabs=['Other','Editable'].map((label,i)=>({id:id(),label,project:addPairs(createProject(),[{x:1,y:i+1},{x:2,y:i+4}],label)}));
+ const bytes=Buffer.from(await writeWorkspace({id:id(),activeId:tabs[1].id,tabs}));
+ await page.addInitScript(()=>localStorage.setItem('apio.settings','{"language":"en"}'));
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'Two graphs.aph',mimeType:'application/zip',buffer:bytes});
+ await expect(page.getByRole('tab',{name:'Editable',exact:true})).toHaveAttribute('aria-selected','true');
+ await page.locator('header').getByRole('button',{name:'Data table',exact:true}).click();
+ const panel=page.getByRole('dialog',{name:'Data table',exact:true});
+ await panel.getByRole('button',{name:'Y 1: 2',exact:true}).dblclick();
+ const edit=panel.getByRole('textbox',{name:'Y 1',exact:true});
+ let downloads=0;
+ page.on('download',()=>downloads++);
+ await edit.fill('not a number');
+ await edit.press('Control+s');
+ await expect(panel.getByRole('alert')).toContainText('Invalid number');
+ await expect(edit).toBeFocused();
+ expect(downloads).toBe(0);
+ await edit.fill('42');
+ await expect(edit).toBeFocused();
+ const downloading=page.waitForEvent('download');
+ await edit.press('Control+s');
+ const saved=await readWorkspace(new Uint8Array(await readFile((await (await downloading).path())!)));
+ expect(downloads).toBe(1);
+ expect(saved.graph(tabs[0].id).datasets).toEqual(tabs[0].project.datasets);
+ expect(saved.graph(tabs[1].id).datasets[0].points[0].y).toBe(42);
+ expect(saved.graph(tabs[1].id).datasets[0].points[1]).toEqual(tabs[1].project.datasets[0].points[1]);
+});

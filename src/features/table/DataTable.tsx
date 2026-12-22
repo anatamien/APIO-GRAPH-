@@ -135,11 +135,11 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     setError('')
   }
   const commitEditing = () => {
-    if (!editing || !dataset) return
+    if (!editing || !dataset) return true
     let value: number|undefined
     const uncertainty=editing.field==='errorX'||editing.field==='errorY'
-    try { value = uncertainty&&!editing.draft.trim()?undefined:parseNumber(editing.draft, decimal);if(uncertainty&&value!==undefined&&value<0){setError(t('uncertaintyNegative'));return} }
-    catch (caught) { setError(t(`diagnostic.${caught instanceof Error ? caught.message : 'invalid_number'}`)); return }
+    try { value = uncertainty&&!editing.draft.trim()?undefined:parseNumber(editing.draft, decimal);if(uncertainty&&value!==undefined&&value<0){setError(t('uncertaintyNegative'));return false} }
+    catch (caught) { setError(t(`diagnostic.${caught instanceof Error ? caught.message : 'invalid_number'}`)); return false }
     const targetDataset = dataset.id
     const { pointId, field } = editing
     onChange('table.edit', current => {
@@ -149,8 +149,14 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     })
     setEditing(null)
     setError('')
+    return true
   }
   const editKeys = (event: KeyboardEvent<HTMLInputElement>) => {
+    if ((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.nativeEvent.isComposing&&event.key.toLowerCase()==='s') {
+      // The project shortcut takes its snapshot after the cell's synchronous history edit.
+      if(!commitEditing()){event.preventDefault();event.stopPropagation()}
+      return
+    }
     event.stopPropagation()
     if (event.key !== 'Escape' && event.key !== 'Enter') return
     event.preventDefault()
