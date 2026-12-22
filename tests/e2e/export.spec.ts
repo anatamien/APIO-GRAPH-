@@ -152,7 +152,7 @@ test('EXP-T03/04 SVG preserves literal user text and gives four strict BW series
    }),
   };
  }, svg);
- expect(inspected).toMatchObject({ width: '2100', height: '1500', viewBox: '0 0 672 480', scripts: 0, literal: true });
+ expect(inspected).toMatchObject({ width: '177.8mm', height: '127mm', viewBox: '0 0 672 480', scripts: 0, literal: true });
  expect(inspected.series).toHaveLength(4);
  expect(new Set(inspected.series.map(series => series.dash)).size).toBe(4);
  expect(new Set(inspected.series.map(series => series.marker)).size).toBe(4);

@@ -1,7 +1,7 @@
 import type {ProjectDocument} from '../../domain/model';
-import type {RenderOptions} from '../chart/ChartScene';
+import type {SvgRenderOptions} from './svgRenderer';
 import {renderProject} from './previewProject';
-export async function buildSvg(project:ProjectDocument,options:RenderOptions,signal:AbortSignal):Promise<string>{
+export async function buildSvg(project:ProjectDocument,options:SvgRenderOptions,signal:AbortSignal):Promise<string>{
  signal.throwIfAborted();
  project=renderProject(project);
  if(typeof Worker==='undefined'){const {renderSvg}=await import('./svgRenderer');signal.throwIfAborted();return renderSvg(project,options)}
