@@ -192,3 +192,19 @@ test('filtering the data tree cannot open actions for a hidden selection',async(
  await page.keyboard.press('End');await expect(page.getByRole('treeitem',{selected:true})).toContainText('Result 103');
  await page.keyboard.press('Shift+F10');await expect(page.getByRole('menu')).toBeVisible();
 });
+
+test('result rename explains a whitespace-only draft before you apply it',async({page})=>{
+ const p=fixture();await load(page,p);await openTree(page);
+ const actions=await menu(page,p,`calculation:${p.calculations[4].id}`);
+ await actions.getByRole('menuitem',{name:/Rename|^\u041f\u0435\u0440\u0435\u0438\u043c\u0435\u043d\u043e\u0432\u0430\u0442\u044c$/}).click();
+ const form=page.locator('.result-details form'), field=form.locator('input'), apply=form.locator('button[type="submit"]');
+ await field.fill('   ');
+ await expect(apply).toBeDisabled();
+ await expect(field).toHaveAttribute('aria-invalid','true');
+ await expect(form.getByRole('status')).toBeVisible();
+ await field.fill('  Named area  ');
+ await expect(apply).toBeEnabled();
+ await expect(form.getByRole('status')).toHaveCount(0);
+ await field.press('Enter');
+ expect((await save(page)).calculations[4].parameters.resultName).toBe('Named area');
+});
