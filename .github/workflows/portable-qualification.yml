@@ -75,7 +75,7 @@ jobs:
           $fixture = Join-Path $env:RUNNER_TEMP 'public-synthetic-example.aph'
           git show "${env:SOURCE_SHA}:examples/example.aph" > $fixture
           if ($LASTEXITCODE -ne 0) { throw 'Frozen synthetic APH fixture missing' }
-          node scripts/smoke-windows-portable.mjs $folder $fixture scripts/portable-smoke-save-dialog.ps1
+          node scripts/smoke-windows-portable.mjs $folder $fixture scripts/portable-smoke-save-dialog.ps1 scripts/portable-smoke-startup-diagnostics.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Native portable verification failed' }
       - uses: actions/upload-artifact@v4
         with:

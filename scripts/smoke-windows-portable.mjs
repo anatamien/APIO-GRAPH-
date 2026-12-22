@@ -1,6 +1,8 @@
 // Run only in the disposable Windows GitHub Actions runner.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
+import {get} from 'node:http';
+import {promisify} from 'node:util';
 import {createServer} from 'node:net';
 import {mkdtemp,readFile,readdir,stat,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -10,7 +12,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 assert.equal(process.env.GITHUB_ACTIONS,'true','do not run the production binary smoke in a real user profile');
 assert.equal(process.platform,'win32');
 assert.ok(process.env.RUNNER_TEMP);
-const [directory,publicFixture,dialogScript]=process.argv.slice(2).map(a=>resolve(a));
+const [directory,publicFixture,dialogScript,diagnosticsScript]=process.argv.slice(2).map(a=>resolve(a));
 const binary=join(directory,'apio-graph.exe');
 const manifest=JSON.parse(await readFile(join(directory,'MANIFEST.json'),'utf8'));
 const extracted=[];
@@ -62,10 +64,47 @@ async function reserve(){
  await new Promise(yes=>s.close(yes));
  return p;
 }
+// Direct loopback only: no proxy, HTTP redirects, environment proxy policy, or fetch port filtering.
+function cdpJson(port,path){
+ return new Promise(yes=>{
+  const req=get({host:'127.0.0.1',port,path,agent:false,timeout:1000},response=>{
+   let body='';
+   response.setEncoding('utf8');
+   response.on('data',chunk=>{body+=chunk;if(body.length>65536)req.destroy()});
+   response.on('error',()=>yes(null));
+   response.on('end',()=>{
+    try{yes(response.statusCode===200?JSON.parse(body):null)}catch{yes(null)}
+   });
+  });
+  req.on('timeout',()=>req.destroy());
+  req.on('error',()=>yes(null));
+ });
+}
+function appOrigin(value){
+ try{
+  const url=new URL(value);
+  return ['http:','https:','tauri:'].includes(url.protocol)
+     && (url.hostname==='tauri.localhost'||(url.protocol==='tauri:'&&url.hostname==='localhost'))
+     && !url.username&&!url.password&&!url.port;
+ }catch{return false}
+}
+async function startupDiagnostics(pid,port,discovery){
+ try{
+  const {stdout}=await promisify(execFile)('pwsh',['-NoProfile','-NonInteractive','-File',
+   diagnosticsScript,'-AppProcess',String(pid??0),'-DebugPort',String(port)],
+   {timeout:10000,windowsHide:true,maxBuffer:8192});
+  const diagnostics=JSON.parse(stdout);
+  const safe={};
+  for(const [key,value] of Object.entries(diagnostics)){
+   if(typeof value==='boolean'||(Number.isInteger(value)&&value>=0))safe[key]=value;
+  }
+  console.log('Native startup diagnostics: '+JSON.stringify({...discovery,...safe}));
+ }catch{console.log('Native startup diagnostics: '+JSON.stringify({...discovery,processDiagnosticsAvailable:false}))}
+}
 async function start(){
  const port=await reserve();
  const profile=await mkdtemp(join(work,'isolated-webview-'));
- const app=spawn(binary,[path],{cwd:directory,windowsHide:true,stdio:'ignore',env:{
+ const app=spawn(binary,[path],{cwd:directory,windowsHide:false,stdio:'ignore',env:{
   ...process.env,WEBVIEW2_USER_DATA_FOLDER:profile,
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-address=127.0.0.1 --remote-debugging-port='+port,
  }});
@@ -73,13 +112,29 @@ async function start(){
  app.on('error',()=>{failed=true});
  app.on('exit',()=>{failed=true});
  try{
-  const target=await waitFor('Windows WebView2 APIO inspection target',async()=>{
-   if(failed)throw Error('APIO process exited before window start');
-   const r=await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1500)}).then(v=>v.json(),()=>[]);
-   return r.find(t=>t.type==='page'&&/^https?:\/\/tauri\.localhost/.test(t.url)&&t.webSocketDebuggerUrl);
-  });
+  const observed={versionEndpoint:false,targetEndpoint:false,targetCount:0,pageCount:0,appOriginCount:0,eligibleCount:0};
+  let target;
+  try{
+   target=await waitFor('Windows WebView2 APIO inspection target',async()=>{
+    if(failed)throw Error('APIO process exited before window start');
+    const [version,list]=await Promise.all([cdpJson(port,'/json/version'),cdpJson(port,'/json/list')]);
+    observed.versionEndpoint ||= !!version?.webSocketDebuggerUrl;
+    if(!Array.isArray(list))return;
+    observed.targetEndpoint=true;
+    observed.targetCount=Math.max(observed.targetCount,list.length);
+    observed.pageCount=Math.max(observed.pageCount,list.filter(t=>t.type==='page').length);
+    observed.appOriginCount=Math.max(observed.appOriginCount,list.filter(t=>appOrigin(t.url)).length);
+    const eligible=list.filter(t=>t.type==='page'&&appOrigin(t.url)&&typeof t.webSocketDebuggerUrl==='string');
+    observed.eligibleCount=Math.max(observed.eligibleCount,eligible.length);
+    if(eligible.length===1)return eligible[0];
+   });
+  }catch(error){await startupDiagnostics(app.pid,port,observed);throw error}
+  console.log('PASS: packaged APIO local WebView2 target detected');
   const endpoint=new URL(target.webSocketDebuggerUrl);
-  assert.equal(endpoint.hostname,'127.0.0.1');
+  assert.equal(endpoint.protocol,'ws:');
+  assert.ok(['127.0.0.1','localhost'].includes(endpoint.hostname));
+  assert.equal(endpoint.port,String(port));
+  endpoint.hostname='127.0.0.1';
   ws=new WebSocket(endpoint);
   await new Promise((yes,no)=>{
    const timer=setTimeout(()=>no(Error('CDP connect timeout')),5000);
