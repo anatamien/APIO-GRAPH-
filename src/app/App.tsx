@@ -58,6 +58,7 @@ addTranslations({
  batchPrompt:['Файлов: {n}. Куда построить графики? X и Y берутся из первых двух столбцов.','{n} files. Where should APIO plot them? X and Y come from the first two columns.'],
  batchOverlay:['Один график','One graph'],batchTabs:['Отдельные вкладки','Separate tabs'],batchTitle:['Импортированные кривые','Imported curves'],
  batchReading:['Читаем файлы','Reading files'],batchDone:['Импортировано файлов: {n}','Imported files: {n}'],
+ batchNone:['Ни один файл не импортирован.','No files were imported.'],
  batchSkipped:['Не импортированы (можно открыть по одному):','Not imported (you can open these individually):'],
  batchXY:['Не удалось прочитать все строки X/Y','Could not read all X/Y rows'],
  batchTabLimit:['В проекте может быть не больше 100 вкладок. Выбери один график или освободи вкладки.','A workspace can hold up to 100 tabs. Choose one graph or close some tabs.'],
@@ -214,10 +215,12 @@ export function App(){
      resetEditor();
      try{await persistRecovery()}catch(e){setError(String(e))}
     }
-    setNotice(t('batchDone').replace('{n}',String(files.length-failed.length)));
+    const imported=files.length-failed.length;
+    const summary=imported?t('batchDone').replace('{n}',String(imported)):t('batchNone');
+    setNotice(failed.length?'':summary);
     if(failed.length){
      setOriginLoading(null);
-     await choose(t('batchSkipped')+'\n'+failed.map(({name,reason})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))).join('\n'),[{key:'cancel',text:t('close')}]);
+     await choose(summary+'\n'+t('batchSkipped')+'\n'+failed.map(({name,reason})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))).join('\n'),[{key:'cancel',text:t('close')}]);
     }
    }catch(e){if(!controller.signal.aborted)setError(String(e))}finally{setOriginLoading(null)}
   }finally{dropBusy.current=false}
