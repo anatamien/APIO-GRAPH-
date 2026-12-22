@@ -40,3 +40,19 @@ for(const fail of [false,true])test(`mixed Rust/JS dependency recalculation is a
  if(fail)expect(updated.datasets[1].points).toEqual(outdated.datasets[1].points);else{expect(updated.datasets[1].points[0].y).toBeCloseTo(79.9);expect(updated.calculations.find(c=>c.id===master.id)!.data?.xrd).toBeTruthy();expect(Number(updated.calculations.at(-1)!.summary.meanY)).toBeCloseTo(Number(project.calculations.at(-1)!.summary.meanY)+30/80,8);}
  await page.locator('.app-header').getByRole('button',{name:'Undo',exact:true}).click();expect((await save(page)).calculations.every(c=>c.status==='outdated')).toBe(true);await page.locator('.app-header').getByRole('button',{name:'Redo',exact:true}).click();expect((await save(page)).calculations.every(c=>c.status===(fail?'invalid':'valid'))).toBe(true);
 });
+
+test('a zero-contribution candidate is clearly marked in the diffraction report',async({page})=>{
+ await load(page);await installXrdBridge(page);const p=await prepare(page);
+ await page.evaluate(()=>Reflect.get(window,'xrdTest').gate=true);
+ await p.getByRole('button',{name:analysisRunLabel,exact:true}).click();
+ await expect(p.getByRole('status')).toBeVisible();
+ await page.evaluate(()=>{
+  const state=Reflect.get(window,'xrdTest');
+  const phase=state.result.phases[0];
+  phase.active=false;phase.weight_pct=0;phase.weight_sigma_pp=null;
+  state.result.contributions[0].values.fill(0);
+  state.gate=false;
+ });
+ const report=p.locator('.xrd-report');
+ await expect(report.getByText('Cubic · No contribution in this fit',{exact:true})).toBeVisible();
+});
