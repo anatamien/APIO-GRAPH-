@@ -22,7 +22,18 @@ export function Inspector({project:p,selection,onChange,t,onClose,axisLabelSourc
  const [kind,id]=selection.split(':');const axis=id==='y'?'y':'x';const s=p.series.find(a=>a.id===id),o=p.objects.find(a=>a.id===id);
  const brokenAnchors=useMemo(()=>!!o?.anchors.some(anchor=>anchor.mode==='point'&&!anchorLinked(p,anchor)),[o?.anchors,p.datasets]);
  const objectText=o?.text.length?o.text:[{text:'',baseline:'normal' as const,bold:false,italic:false}];
- const setAxis=(patch:Partial<Axis>)=>{const range=patch.mode==='auto'?autoRange(p):null;const next={...p.axes[axis],...patch,...(range?{min:range[axis==='x'?'xMin':'yMin'],max:range[axis==='x'?'xMax':'yMax']}:{})};if(!(next.min<next.max&&next.tickStep>0)){setError(t('invalidRange'));return}let ticks:number[];try{ticks=axisTicks(next,next.min,next.max)}catch(error){setError(t(error instanceof Error&&error.message==='STEP_BELOW_PRECISION'?'STEP_BELOW_PRECISION':'manyTicks'));return}setError(ticks.length>50?t('manyTicks'):'');onChange('SetAxis',q=>({...q,axes:{...q.axes,[axis]:next},viewport:{...q.viewport,[axis==='x'?'xMin':'yMin']:next.min,[axis==='x'?'xMax':'yMax']:next.max}}))};
+ const setAxis=(patch:Partial<Axis>)=>{
+  const minKey=axis==='x'?'xMin':'yMin',maxKey=axis==='x'?'xMax':'yMax';
+  const range=patch.mode==='auto'?autoRange(p):null;
+  const next={...p.axes[axis],...patch,...(range?{min:range[minKey],max:range[maxKey]}:{})};
+  if(!(next.min<next.max&&next.tickStep>0)){setError(t('invalidRange'));return}
+  const changesRange=patch.mode!==undefined||patch.min!==undefined||patch.max!==undefined;
+  const min=changesRange?next.min:p.viewport[minKey],max=changesRange?next.max:p.viewport[maxKey];
+  let ticks:number[];
+  try{ticks=axisTicks(next,min,max)}catch(error){setError(t(error instanceof Error&&error.message==='STEP_BELOW_PRECISION'?'STEP_BELOW_PRECISION':'manyTicks'));return}
+  setError(ticks.length>50?t('manyTicks'):'');
+  onChange('SetAxis',q=>({...q,axes:{...q.axes,[axis]:next},viewport:changesRange?{...q.viewport,[minKey]:min,[maxKey]:max}:q.viewport}));
+ };
  const setObject=(patch:Partial<DrawObject>)=>onChange('EditObject',q=>({...q,objects:q.objects.map(a=>a.id===id?{...a,...patch}:a)}));
  const a=p.axes[axis];
  if(kind==='series')return <SeriesPanel project={p} selectedId={id} onSelect={()=>{}} onChange={onChange} t={t} onClose={onClose}/>;

@@ -1,0 +1,22 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {addPairs,createProject} from '../../src/domain/model';
+import {downloadedGraph} from './projectDownload';
+test('changing axis grid appearance preserves the current zoom',async({page})=>{
+ await page.setViewportSize({width:520,height:560});
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',theme:'dark',density:'large'})));
+ const p=addPairs(createProject(),[{x:0,y:1},{x:10,y:3}],'Signal');
+ p.viewport={xMin:2,xMax:7,yMin:1,yMax:4};
+ p.axes.x.min=0;p.axes.x.max=10;
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Zoomed.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('[data-axis-label=x]').click();
+ const grid=page.locator('.inspector').getByLabel('Grid',{exact:true});
+ await grid.uncheck();
+ await expect(grid).not.toBeChecked();
+ const pending=page.waitForEvent('download');
+ await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const got=await downloadedGraph(await readFile((await (await pending).path())!));
+ expect(got.axes.x.grid).toBe(false);
+ expect(got.viewport).toEqual(p.viewport);
+});
