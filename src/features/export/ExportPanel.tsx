@@ -43,8 +43,8 @@ export function ExportPanel({project:p,t,onClose,onMessage,notice}:{project:Proj
   <Select label={t('dpi')} value={String(dpi)} items={[...new Set([96,150,300,600,dpi])].sort((a,b)=>a-b).map(v=>[String(v),String(v)])} onChange={v=>setSize(s=>setExportDpi(s,Number(v)))}/>
   <p className="muted">{t('memory')}: {(w*h*4/1024/1024).toFixed(1)}</p>
   </ParameterGroup><ParameterGroup title={t('uiExportAppearance')}>
-  <Check label={t('transparent')} value={transparent} onChange={setTransparent}/>
-  {transparent&&format==='jpeg'&&<p className="notice">{t('jpegBackground')}</p>}
+  <Check label={t('transparent')} value={transparent&&format!=='jpeg'} disabled={format==='jpeg'} onChange={setTransparent}/>
+  {format==='jpeg'&&<p className="notice">{t('jpegBackground')}</p>}
   <ColorPicker label={t('background')} value={background} onChange={setBackground} t={t}/>
   {format==='jpeg'&&<NumberField label={t('quality')} value={quality} min={60} max={100} step={1} onChange={setQuality}/>}
   {!fontFound&&<><p className="notice">{t('fontMissing')}</p><Check label={t('fontSubstitute')} value={fontAllowed} onChange={setFontAllowed}/></>}
