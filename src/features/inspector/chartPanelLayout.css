@@ -24,6 +24,7 @@
  #graph-editor-panel > .export-panel .export-preview-slot{height:clamp(64px,19vh,100px)}
 }
 
+.export-options{display:grid;gap:8px;min-inline-size:0;margin:0;padding:0;border:0}
 .export-panel .primary[aria-disabled=true]{opacity:.55;cursor:default}
 
 /* Keep feedback in the export footer, clear of its controls. */
