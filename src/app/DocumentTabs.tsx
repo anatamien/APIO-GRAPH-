@@ -19,7 +19,7 @@ export function DocumentTabs({tabs,activeId,t,onSelect,onClose,onNew,onRename}:{
  const pick=(id:string)=>{onSelect(id);setOpen(false);setQuery('');requestAnimationFrame(()=>document.getElementById(`graph-tab-${id}`)?.focus())};
  const closeMenu=()=>{setOpen(false);menuButton.current?.focus()};
  const names=graphDisplayNames(tabs,t('graph'));
- const matches=tabs.filter(tab=>names.get(tab.id)!.display.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+ const matches=tabs.filter(tab=>names.get(tab.id)!.display.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
  const scroll=(direction:number)=>{const el=list.current;if(el){el.scrollLeft+=direction*Math.max(90,el.clientWidth*.75);measure()}};
  const rename=(tab:GraphTab)=>{if(tab.readOnly)return;renameCancelled.current=false;setRenaming({id:tab.id,name:graphName(tab,t('graph'))})};
  const finishRename=()=>{if(!renaming)return;const name=renaming.name.trim();if(!renameCancelled.current&&name)onRename(renaming.id,name);setRenaming(null)};
@@ -45,7 +45,12 @@ export function DocumentTabs({tabs,activeId,t,onSelect,onClose,onNew,onRename}:{
   {open&&<div className="tabs-dismiss" onPointerDown={closeMenu}><section role="dialog" aria-label={t('allGraphs')} className="all-graphs-menu glass-menu" onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMenu();return}
    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();const items=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]')],at=items.indexOf(document.activeElement as HTMLButtonElement);if(!items.length)return;const next=at<0?(e.key==='ArrowDown'?0:items.length-1):(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next].focus()}
-   if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&matches[0]){e.preventDefault();pick(matches[0].id)}
+   if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&!e.nativeEvent.isComposing){
+    const value=query.trim().toLocaleLowerCase();
+    const exact=matches.find(tab=>names.get(tab.id)!.display.toLocaleLowerCase()===value);
+    const match=value?(exact??(matches.length===1?matches[0]:undefined)):undefined;
+    if(match){e.preventDefault();pick(match.id)}
+   }
   }}><input autoFocus aria-label={t('findGraph')} placeholder={t('findGraph')} value={query} onChange={e=>setQuery(e.target.value)}/><div role="listbox" aria-label={t('openGraphs')}>{matches.map(tab=><button key={tab.id} role="option" aria-selected={tab.id===activeId} onClick={()=>pick(tab.id)}>{names.get(tab.id)!.display}{tabDirty(tab)&&<span aria-label={t('unsavedChanges')}>•</span>}</button>)}{!matches.length&&<p>{t('noGraphsFound')}</p>}</div></section></div>}
  </div>;
 }
