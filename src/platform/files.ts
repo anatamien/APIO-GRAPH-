@@ -140,7 +140,7 @@ export async function saveImage(bytes: Uint8Array, extension: string,signal?:Abo
   if (bytes.byteLength > MAX_FILE_BYTES) throw new Error('FILE_TOO_LARGE');
   signal?.throwIfAborted();
   const basename=imageBasename(title);
-  if (isDesktop()) return writeNative('save_image',bytes,{'x-apio-extension':extension,'x-apio-image-name':encodeURIComponent(basename)},signal);
+  if (isDesktop()) return writeNative('save_image',bytes,{'x-apio-extension':extension,...(basename==='chart'?{}:{'x-apio-image-name':encodeURIComponent(basename)})},signal);
   return download(bytes, `${basename}.${extension}`, mime[extension]);
 }
 
