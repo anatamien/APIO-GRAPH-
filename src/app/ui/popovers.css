@@ -16,3 +16,7 @@
 .table-snapshot-dialog .modal-content{display:flex;flex-direction:column;gap:8px}
 .table-snapshot-dialog pre{white-space:pre;overflow:auto;max-width:100%}
 .modal-actions{flex-wrap:wrap}
+.dialog.decision-report{display:flex;flex-direction:column;overflow:hidden}
+.decision-report p{min-height:0;overflow:auto;overscroll-behavior:contain;margin:0;padding:2px}
+.decision-report p:focus-visible{outline-offset:-2px}
+.decision-report .row{flex:none}

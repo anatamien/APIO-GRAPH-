@@ -44,4 +44,32 @@ test('cancel leaves the original workspace unchanged',async({page})=>{
  await page.getByRole('button',{name:'Cancel',exact:true}).click();
  await expect(page.getByRole('tab')).toHaveCount(before);
  await expect(page.locator('.import-panel')).toHaveCount(0);
+});test('long batch failure report opens at the top and scrolls by keyboard',async({page})=>{
+ await page.setViewportSize({width:520,height:360});
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  data.items.add(new File(['X;Y\n1;2\n2;4'],'valid.txt'));
+  for(let i=1;i<=19;i++)data.items.add(new File(['not XY'],'bad-'+i+'.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:/bad-1\.txt/});
+ const message=dialog.locator('p');
+ await expect(message).toBeFocused();
+ await expect.poll(()=>message.evaluate(el=>el.scrollTop)).toBe(0);
+ await page.keyboard.press('End');
+ await expect.poll(()=>message.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ await page.keyboard.press('Tab');
+ await expect(dialog.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+});
+test('batch accepts the standard 2theta column header',async({page})=>{
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  for(const name of ['scan-a.txt','scan-b.txt'])data.items.add(new File(['2theta;Intensity\n21.35;200\n30.38;340'],name));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','4',{timeout:3000});
 });

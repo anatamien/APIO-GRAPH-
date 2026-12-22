@@ -177,6 +177,8 @@ function isHeader(records: SourceRecord[], decimal: Decimal, option: ParseOption
   // Numeric-looking mistakes, non-finite values, and mixed numeric/text rows are data.
   const labels = first.cells.every(cell => {
     const text = cell.trim()
+    // An explicit diffraction-axis label is not a malformed numeric field.
+    if (/^2\s*(?:theta|\u03b8)(?:\s*[([]\s*(?:deg|\u00b0)\s*[)\]])?$/iu.test(text)) return true
     return /\p{L}/u.test(text)
       && !/^[+\-\u2212]?(?:\d|[.,]\d|NaN\b|Infinity\b)/i.test(text)
       && !isNumber(text, '.') && !isNumber(text, ',')
