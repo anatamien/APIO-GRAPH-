@@ -1,0 +1,22 @@
+import {test,expect} from '@playwright/test';
+import {createProject,addPairs,id} from '../../src/domain/model';
+import {writeWorkspace} from '../../src/features/workspace/archive';
+test('keyboard close returns focus to adjacent graph',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ const tabs=['One','Two','Three'].map(label=>({id:id(),label,project:addPairs(createProject(),[{x:1,y:2},{x:2,y:4}],label)}));
+ const bytes=Buffer.from(await writeWorkspace({id:id(),activeId:tabs[1].id,tabs}));
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'Keyboard.aph',mimeType:'application/zip',buffer:bytes});
+ const active=page.getByRole('tab',{name:'Two',exact:true});
+ await expect(active).toHaveAttribute('aria-selected','true');
+ await active.focus();
+ await page.keyboard.press('Tab');
+ const close=page.locator('.document-tab[data-active=true] .tab-close');
+ await expect(close).toBeFocused();
+ await page.keyboard.press('Enter');
+ const three=page.getByRole('tab',{name:'Three',exact:true});
+ await expect(three).toHaveAttribute('aria-selected','true');
+ await expect(three).toBeFocused();
+ await page.keyboard.press('ArrowLeft');
+ await expect(page.getByRole('tab',{name:'One',exact:true})).toBeFocused();
+});
