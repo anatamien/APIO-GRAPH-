@@ -1,0 +1,38 @@
+import {readFile} from 'node:fs/promises';
+import {downloadedGraph} from './projectDownload';
+import {test,expect} from '@playwright/test';
+import {createProject,addPairs,id} from '../../src/domain/model';
+import {writeWorkspace} from '../../src/features/workspace/archive';
+
+test('discarding the last graph does not reuse the closed workspace path for the next project',async({page})=>{
+ const tabs=['Remaining','Inactive'].map((label,i)=>({id:id(),label,project:addPairs(createProject(),[{x:1,y:i+1},{x:2,y:i+4}],label)}));
+ const bytes=Buffer.from(await writeWorkspace({id:id(),activeId:tabs[0].id,tabs}));
+ await page.addInitScript(()=>localStorage.setItem('apio.settings','{"language":"en"}'));
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'Two graphs.aph',mimeType:'application/zip',buffer:bytes});
+ await expect(page.getByRole('tab',{name:'Remaining',exact:true})).toHaveAttribute('aria-selected','true');
+ await page.getByRole('button',{name:'Close graph: Inactive',exact:true}).click();
+ const tab=page.getByRole('tab',{name:'Remaining',exact:true});
+ await expect(tab).toHaveAttribute('aria-selected','true');
+ await expect(page.getByRole('tab')).toHaveCount(1);
+ await tab.press('F2');
+ await page.locator('.tab-rename').fill('Last graph edited');
+ await page.locator('.tab-rename').press('Enter');
+ const close=page.getByRole('button',{name:'Close graph: Last graph edited',exact:true});
+ await close.press('Enter');
+ const modal=page.getByRole('dialog');
+ await modal.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(close).toBeFocused();
+ await expect(page.getByRole('tab',{name:'Last graph edited',exact:true})).toHaveAttribute('aria-description','Unsaved changes');
+ await close.press('Enter');
+ await modal.getByRole('button',{name:'Do not save',exact:true}).click();
+ await expect(page.locator('.welcome-screen')).toBeVisible();
+ const fresh=addPairs(createProject(),[{x:2,y:9},{x:4,y:7}],'Fresh only');
+ await page.locator('input[type=file]').setInputFiles({name:'Fresh only.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fresh))});
+ await expect(page.getByRole('tab',{name:'Fresh only.aph',exact:true})).toHaveAttribute('aria-selected','true');
+ const pending=page.waitForEvent('download');
+ await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const downloaded=await pending;
+ expect(downloaded.suggestedFilename()).toBe('Fresh only.aph');
+ expect((await downloadedGraph(await readFile((await downloaded.path())!))).datasets).toEqual(fresh.datasets);
+});

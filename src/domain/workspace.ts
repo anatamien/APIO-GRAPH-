@@ -44,7 +44,7 @@ export class Workspace {
  }
  savedPath(tab:GraphTab,path:string){tab.path=path;this.grantedPaths.add(path)}
  recoveryPath():string|null{return this.active.path&&this.grantedPaths.has(this.active.path)?this.active.path:null}
- close(tabId:string){const index=this.tabs.findIndex(tab=>tab.id===tabId);if(index<0)return;this.tabs.splice(index,1);if(!this.tabs.length)this.blank();else if(this.activeId===tabId)this.activeId=this.tabs[Math.min(index,this.tabs.length-1)].id}
+ close(tabId:string){const index=this.tabs.findIndex(tab=>tab.id===tabId);if(index<0)return;this.tabs.splice(index,1);if(!this.tabs.length){this.commonPath=null;this.savedStructure='';this.id=id();this.sequence=0;this.grantedPaths.clear();this.blank()}else if(this.activeId===tabId)this.activeId=this.tabs[Math.min(index,this.tabs.length-1)].id}
  /** A regular recovery project contains the other open documents in its extensions. */
  recoveryDocument():ProjectDocument{
   if(this.tabs.some(tab=>tab.origin))throw new Error('ORIGIN_MIXED_RECOVERY_REQUIRED');
