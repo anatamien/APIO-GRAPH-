@@ -114,6 +114,25 @@ describe('native command boundary', () => {
     expect(nativeInvoke).toHaveBeenCalledWith('read_dropped_file', { path: 'C:/dropped.csv' });
   });
 
+  it('presents twenty native drops together and reads only requested paths', async () => {
+    const paths=Array.from({length:20},(_,i)=>'C:/fixture/'+i+'.txt');
+    const onBatch=vi.fn(async(files:readonly {name:string;read:()=>Promise<unknown>}[])=>{
+      expect(files.map(f=>f.name)).toEqual(paths.map(p=>p.split('/').at(-1)));
+      expect(nativeInvoke).not.toHaveBeenCalled();
+      await files[19].read();
+    });
+    const onError=vi.fn(), onSingle=vi.fn();
+    nativeListen.mockResolvedValue(vi.fn());
+    nativeInvoke.mockResolvedValue(nativeFileReply('19.txt',paths[19],[49,32,50]));
+    await onDroppedFile(onSingle,onError,onBatch);
+    nativeListen.mock.calls[0][1]({payload:paths});
+    await vi.waitFor(()=>expect(nativeInvoke).toHaveBeenCalledTimes(1));
+    expect(nativeInvoke).toHaveBeenCalledWith('read_dropped_file',{path:paths[19]});
+    expect(onBatch).toHaveBeenCalledTimes(1);
+    expect(onSingle).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('surfaces native drop errors with stable codes', async () => {
     const onError = vi.fn();
     nativeListen.mockResolvedValue(vi.fn());

@@ -43,16 +43,26 @@ import {AnalysisPanel} from '../features/analysis/AnalysisPanel';
 import {SignalInteractionStore} from '../features/analysis/signalInteraction';
 import {DataResultsPanel,createDataPanelState,type DataPanelState} from '../features/analysis/DataResultsPanel';
 import {invalidateDataEdit} from '../domain/dependencies';
-import {openFile,saveProject,readRecovery,writeRecovery,clearRecovery,initialFile,isDesktop,onDroppedFile,type OpenedFile} from '../platform/files';
+import {openFile,saveProject,readRecovery,writeRecovery,clearRecovery,initialFile,isDesktop,onDroppedFile,browserDroppedFile,type DroppedFile,type OpenedFile} from '../platform/files';
 import {workspaceKind} from '../features/workspace/archive';
 import {captureWorkspace,workspaceBytes,prepareWorkspace,disposeWorkspaceTabs} from '../features/workspace/session';
 import {readWorkspaceRecovery,restoreWorkspaceRecovery,writeWorkspaceRecovery,clearWorkspaceRecovery} from '../features/workspace/recovery';
 import {readWorkspaceFile,saveWorkspaceFile} from '../platform/files';
+import {buildDroppedGraphs,isBatchText} from '../features/import/batchDrop';
 addTranslations({manual:['Вручную','Manual'],MoveObjects:['Переместить объекты','Move objects'],ClearTableCells:['Очистить ячейки','Clear cell contents'],AddObject:['Создать объект','Add object'],MoveObject:['Переместить объект','Move object'],EditObject:['Изменить объект','Edit object'],RemoveObject:['Удалить объект','Remove object'],SetAxis:['Изменить ось','Change axis'],SetSeriesStyle:['Оформить серию','Style series'],ImportBatch:['Импорт данных','Import data'],EditPoint:['Изменить точку','Edit point'],pan:['Перемещение','Pan'],zoom:['Увеличить масштаб','Zoom in'],markers:['Исходные маркеры','Source markers'],CopyObject:['Дублировать объект','Duplicate object'],RemoveSeries:['Удалить серию','Remove series'],PageSize:['Размер страницы','Page size'],PagePadding:['Поля страницы','Page padding'],PageBackground:['Фон страницы','Page background'],ProjectTitle:['Название проекта','Project title'],Legend:['Легенда','Legend']});
 addTranslations({blankSheet:['Пустой лист','Blank sheet'],welcome:['Научные графики из ваших данных','Scientific charts from your data'],openProject:['Открыть проект','Open project'],newHint:['Откройте TXT, CSV, TSV, вставьте таблицу или введите точки вручную.','Open TXT, CSV, TSV, paste a table or enter points manually.'],openData:['Открыть файл данных','Open data file'],pasteTable:['Вставить таблицу','Paste a table'],seriesProperties:['Свойства графика','Graph properties'],hiddenSeries:['скрыта','hidden'],back:['Назад','Back']});
 addTranslations({fitTickLimit:['F9: заданный шаг делений не допускает такой диапазон. Увеличьте шаг или выберите автоматические деления оси.','F9: the explicit tick step cannot support this range. Increase the step or choose automatic axis ticks.'],saveOptions:['Варианты сохранения','Save options'],graph:['График','Graph'],openGraphs:['Открытые графики','Open graphs'],closeGraph:['Закрыть график','Close graph'],unsavedChanges:['Есть несохранённые изменения','Unsaved changes']});
 addTranslations({closeGraphSaveAllPrompt:['Сохранить все открытые графики перед закрытием «{name}»?','Save all open graphs before closing “{name}”?'],closeGraphSaveAll:['Сохранить все и закрыть','Save all and close'],closeGraphDiscard:['Закрыть без сохранения','Close without saving']});
 addTranslations({workspaceOpen:['Открыть все графики из файла? Текущие можно заменить или добавить к ним новые.','Open all graphs from this file? Replace the current workspace or append these graphs.'],workspaceReplace:['Заменить рабочее пространство','Replace workspace'],workspaceAppend:['Добавить графики','Append graphs'],saveCurrentGraph:['Сохранить текущий график отдельно','Save current graph separately'],workspaceTitle:['Все графики','All graphs'],workspaceChanged:['Состав вкладок изменен. Сохранить все графики?','The set of tabs has changed. Save all graphs?'],workspaceNoData:['Нет графиков для сохранения','There are no graphs to save']});
+addTranslations({
+ batchPrompt:['Файлов: {n}. Куда построить графики? X и Y берутся из первых двух столбцов.','{n} files. Where should APIO plot them? X and Y come from the first two columns.'],
+ batchOverlay:['Один график','One graph'],batchTabs:['Отдельные вкладки','Separate tabs'],batchTitle:['Импортированные кривые','Imported curves'],
+ batchReading:['Читаем файлы','Reading files'],batchDone:['Импортировано файлов: {n}','Imported files: {n}'],
+ batchSkipped:['Не импортированы (можно открыть по одному):','Not imported (you can open these individually):'],
+ batchXY:['Не удалось прочитать все строки X/Y','Could not read all X/Y rows'],
+ batchTabLimit:['В проекте может быть не больше 100 вкладок. Выбери один график или освободи вкладки.','A workspace can hold up to 100 tabs. Choose one graph or close some tabs.'],
+ batchMixed:['Таблицы и проекты нужно переносить отдельно.','Drop data files and projects separately.'],
+});
 type PanelName='objects'|'series'|'data-results'|'none'|'import'|'table'|'analysis'|'export'|'settings'|'history';
 interface Decision {message:string;buttons:{key:string;text:string}[];resolve:(s:string)=>void}
 export function App(){
@@ -111,7 +121,7 @@ export function App(){
  useEffect(()=>{if(startupReady)void setWindowLayout(windowLayout).catch(e=>setError(String(e)))},[windowLayout,startupReady]);
  useEffect(()=>setPreview(null),[panel]);
  useEffect(()=>{if(panel!=='analysis')signalInteraction.set(null)},[panel,active.id,signalInteraction]);
- const inputFile=useRef<HTMLInputElement>(null),actions=useRef({save:async(_as=false,_tab?:GraphTab)=>false,load:async(_file:OpenedFile,_destination?:'new'|'append',_startup=false)=>{},canDiscard:async(_tab?:GraphTab)=>true,canCloseAll:async()=>true,closing:false});
+ const inputFile=useRef<HTMLInputElement>(null),actions=useRef({save:async(_as=false,_tab?:GraphTab)=>false,load:async(_file:OpenedFile,_destination?:'new'|'append',_startup=false)=>{},drop:async(_files:readonly DroppedFile[])=>{},canDiscard:async(_tab?:GraphTab)=>true,canCloseAll:async()=>true,closing:false});
  const p=history.current,t=useMemo(()=>translate(settings.language),[settings.language]),dirty=tabDirty(active);
  const [originLoading,setOriginLoading]=useState<AbortController|null>(null);const [loadingLabel,setLoadingLabel]=useState('originReading');
  const setSettings=(s:Settings)=>{setSettingsState(s);saveSettings(s)};
@@ -177,7 +187,42 @@ export function App(){
    workspace.current.add(result.project,{path:file.path,readOnly:readonly});resetEditor();if(result.warnings.some(w=>w.includes('MANY_TICKS')))setNotice(t('manyTicks'));if(workspace.current.dirty)await persistRecovery();
   }else{setImportSource('file');if(destination)setImportDestination(destination);else if(panel!=='import'){setImportDestination('new');setImportLocked(false)}let decoded:string;try{decoded=decodeText(file.bytes)}catch{setPanel('none');setSelection([]);setEncodingFile(file);return}setSourceName(file.name);setSourceText(decoded);setPanel('import')}
  }catch(e){if((e instanceof DOMException&&e.name==='AbortError')||String(e).includes('ORIGIN_CANCELLED'))return;setError(`${file.name}: ${String(e)}`)}};
- actions.current={save,load,canDiscard,canCloseAll,closing:actions.current.closing};
+ const dropBusy=useRef(false);
+ const drop=async(files:readonly DroppedFile[])=>{
+  if(!files.length||dropBusy.current||decision||originLoading)return;
+  dropBusy.current=true;
+  try{
+   await startupGate.current;
+   if(files.length===1||files.every(file=>!isBatchText(file.name))){
+    for(const entry of files){try{const file=await entry.read();if(file)await actions.current.load(file)}catch(e){setError(entry.name+': '+String(e))}}
+    return;
+   }
+   if(!files.every(file=>isBatchText(file.name))){setNotice(t('batchMixed'));return}
+   const mode=await choose(t('batchPrompt').replace('{n}',String(files.length)),[{key:'overlay',text:t('batchOverlay')},{key:'tabs',text:t('batchTabs')},{key:'cancel',text:t('cancel')}]);
+   if(mode!=='tabs'&&mode!=='overlay')return;
+   const controller=new AbortController();
+   setLoadingLabel('batchReading');setOriginLoading(controller);
+   try{
+    const {graphs,failed}=await buildDroppedGraphs(files,mode,t('batchTitle'),controller.signal);
+    const existing=workspace.current.tabs.filter(tab=>!tab.placeholder).length;
+    if(existing+graphs.length>100){setNotice(t('batchTabLimit'));return}
+    const prepared=graphs.map(applyGraphPreferences);
+    for(const graph of prepared){const result=validateProject(graph);if(result.errors.length)throw new Error(result.errors.join('\n'))}
+    controller.signal.throwIfAborted();
+    if(prepared.length){
+     for(const graph of prepared)workspace.current.add(graph,{dirty:true});
+     resetEditor();
+     try{await persistRecovery()}catch(e){setError(String(e))}
+    }
+    setNotice(t('batchDone').replace('{n}',String(files.length-failed.length)));
+    if(failed.length){
+     setOriginLoading(null);
+     await choose(t('batchSkipped')+'\n'+failed.map(({name,reason})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))).join('\n'),[{key:'cancel',text:t('close')}]);
+    }
+   }catch(e){if(!controller.signal.aborted)setError(String(e))}finally{setOriginLoading(null)}
+  }finally{dropBusy.current=false}
+ };
+ actions.current={save,load,drop,canDiscard,canCloseAll,closing:actions.current.closing};
  const open=async()=>{try{const file=await openFile('all');if(file)await actions.current.load(file)}catch(e){setError(String(e))}};
  const beginImport=(destination:'new'|'append'='new')=>{setImportLocked(destination==='append');setImportSource('text');setImportDestination(destination);setImportSession(n=>n+1);setSourceText('');setSourceName('');setPanel('import')};
  const blankSheet=()=>{window.dispatchEvent(new Event('apio:commit-editor'));const sheet=createProject();sheet.schemaVersion='1.3.0';sheet.project.title=t('blankSheet');sheet.extensions.documentMode='sheet';sheet.extensions.sheetCanvasVersion=1;sheet.legend.visible=false;workspace.current.add(sheet,{dirty:true});resetEditor();setWelcome(null);setPanel('none');render()};
@@ -200,7 +245,7 @@ export function App(){
   const timer=setInterval(autosave,120000),blur=()=>autosave();window.addEventListener('blur',blur);
   const before=(e:BeforeUnloadEvent)=>{if(workspace.current.dirty&&!isDesktop()){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',before);
   if(isDesktop()){
-   void onDroppedFile(file=>actions.current.load(file),e=>setError(String(e))).then(off=>{if(disposed)off();else unlisten.push(off)});
+   void onDroppedFile(file=>actions.current.load(file),e=>setError(String(e)),files=>actions.current.drop(files)).then(off=>{if(disposed)off();else unlisten.push(off)});
    void import('@tauri-apps/api/window').then(async m=>{const off=await m.getCurrentWindow().onCloseRequested(async e=>{e.preventDefault();if(await actions.current.canCloseAll())try{await m.getCurrentWindow().destroy()}catch(e){actions.current.closing=false;setError(String(e))}});if(disposed)off();else unlisten.push(off)});
    void import('@tauri-apps/api/event').then(async m=>{const off=await m.listen('apio://open-file',async()=>{const f=await initialFile();if(f)await actions.current.load(f)});if(disposed)off();else unlisten.push(off)});
   }
@@ -234,7 +279,7 @@ export function App(){
   window.addEventListener('apio:undo',undo);window.addEventListener('keydown',keyboard);window.addEventListener('paste',paste);return()=>{window.removeEventListener('apio:undo',undo);window.removeEventListener('keydown',keyboard);window.removeEventListener('paste',paste)};
  });
  const duplicate=()=>{const selected=p.objects.filter(o=>selection.includes(`object:${o.id}`)),copies=selected.map(o=>({...structuredClone(o),id:id(),zIndex:p.objects.length+1}));onChange('CopyObject',q=>({...q,objects:[...q.objects,...copies],extensions:{...q.extensions,textRotation:{...(q.extensions.textRotation&&typeof q.extensions.textRotation==='object'?q.extensions.textRotation:{}),...Object.fromEntries(copies.map((copy,i)=>[copy.id,textRotation(q,selected[i].id)]))}}}));setSelection(copies.map(o=>`object:${o.id}`))};
- return <UiPreferencesProvider settings={settings}><div className={`app ${launcher?'launcher':''}`} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file)void file.arrayBuffer().then(bytes=>actions.current.load({name:file.name,path:file.name,bytes:new Uint8Array(bytes)})).catch(e=>setError(String(e)))}}>
+ return <UiPreferencesProvider settings={settings}><div className={`app ${launcher?'launcher':''}`} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!isDesktop())void actions.current.drop(Array.from(e.dataTransfer.files,browserDroppedFile)).catch(e=>setError(String(e)))}}>
   {launcher?<div className={`launcher-titlebar ${macDesktop()?'mac-titlebar':''}`} data-tauri-drag-region><span>APIO GRAPH</span><select className="launcher-language" aria-label={t('language')} value={settings.language} onChange={e=>setSettings({...settings,language:e.target.value as Settings['language']})}><option value="ru">RU</option><option value="en">EN</option></select><WindowControls compact t={t} onError={setError}/></div>:<>
   <header className={`app-header ${macDesktop()?'mac-titlebar':''}`}>
 

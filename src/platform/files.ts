@@ -183,15 +183,27 @@ export async function initialFile(): Promise<OpenedFile | null> {
   return nativeFile(await invoke('initial_file'));
 }
 
+export interface DroppedFile {name:string;read:()=>Promise<OpenedFile|null>}
+export function browserDroppedFile(file:File):DroppedFile{
+ return {name:file.name,read:async()=>{
+  if(file.size>(file.name.toLowerCase().endsWith('.aph')?512*1024*1024:MAX_FILE_BYTES))throw new Error('FILE_TOO_LARGE');
+  return {name:file.name,path:file.name,bytes:new Uint8Array(await file.arrayBuffer())};
+ }};
+}
 /** Paths are readable only after Rust receives the corresponding OS drop event. */
 export async function onDroppedFile(
   callback: (file: OpenedFile) => void | Promise<void>,
   onError?: (error: unknown) => void,
+  onBatch?: (files:readonly DroppedFile[])=>Promise<void>,
 ): Promise<() => void> {
   if (!isDesktop()) return () => undefined;
   const { listen } = await import('@tauri-apps/api/event');
   return listen<string[]>('apio://files-dropped', event => {
     void (async () => {
+      if(onBatch){
+        await onBatch(event.payload.map(path=>({name:path.split(/[\\/]/).at(-1)??path,read:async()=>nativeFile(await invoke('read_dropped_file',{path}))})));
+        return;
+      }
       for (const path of event.payload) {
         const file = nativeFile(await invoke('read_dropped_file', { path }));
         if (file) await callback(file);
