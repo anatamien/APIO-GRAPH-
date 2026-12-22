@@ -300,3 +300,20 @@ test('keyboard batch success focuses the active destination tab',async({page})=>
  await expect(newActive).toHaveAttribute('aria-selected','true');
  await expect(newActive).toBeFocused();
 });
+
+test('batch overlay parses each decimal format without reordering duplicate X values',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ await page.evaluate(()=>{
+  const d=new DataTransfer();
+  d.items.add(new File(['# calibration trace\nX;Y\n2,25;4,5e-3\n0,125;\u22121,25\n2,25;8,75\n'],'comma.csv'));
+  d.items.add(new File(['X\tY\n-1.5\t.25\n3.75\t2e-8\n'],'point.tsv'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','5');
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const doc=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(doc.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[2.25,.0045],[.125,-1.25],[2.25,8.75]],[[-1.5,.25],[3.75,2e-8]]]);
+ const sourceRows=doc.extensions.sourceRows as Record<string,Record<string,number>>;
+ expect(doc.datasets.map(d=>d.points.map(p=>sourceRows[d.id][p.id]))).toEqual([[3,4,5],[2,3]]);
+});
