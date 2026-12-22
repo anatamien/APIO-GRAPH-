@@ -33,4 +33,5 @@ test('Save options keyboard navigation exports only the active graph',async({pag
  const saved=await downloadedGraph(await readFile((await file.path())!));
  expect(saved.datasets).toEqual(tabs[1].project.datasets);
  await expect(page.getByRole('tab')).toHaveCount(2);
+ await expect(options).toBeFocused();
 });
