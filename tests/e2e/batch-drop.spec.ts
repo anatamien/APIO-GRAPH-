@@ -353,3 +353,42 @@ test('a partially imported batch reopens from APH with both graphs and source ro
   }
  }finally{await fresh.close()}
 });
+
+test('undo and redo of a manual append stay isolated from a partial batch overlay',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ const seed=addPairs(createProject(),[{x:1,y:2},{x:3,y:4}],'Seed data');
+ const file=page.locator('input[type=file]').first();
+ await file.setInputFiles({name:'source.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(seed))});
+ await expect(page.getByRole('tab',{name:'source.aph',exact:true})).toBeVisible();
+ await file.setInputFiles({name:'append.txt',mimeType:'text/plain',buffer:Buffer.from('X;Y\n1;11\n2;12\n3;13')});
+ const panel=page.locator('.import-panel');
+ await panel.getByRole('radio',{name:'Add to current graph',exact:true}).check();
+ await panel.getByRole('button',{name:'Plot',exact:true}).click();
+ const chart=page.getByTestId('chart');
+ await expect(chart).toHaveAttribute('data-raw-point-count','5');
+ await page.evaluate(()=>{
+  const batch=new DataTransfer();
+  batch.items.add(new File(['X;Y\n21;22\n23;24'],'short.txt'));
+  batch.items.add(new File(['X;Y\n31;32\n33;34\n35;36'],'long.txt'));
+  batch.items.add(new File(['X;Y\n41;42\n43;broken'],'broken.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:batch,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ const report=page.getByRole('dialog');
+ await expect(report).toContainText('Imported files: 2');
+ await expect(report).toContainText('broken.txt: Could not read all X/Y rows (line 3, column 2)');
+ await page.keyboard.press('Escape');
+ const overlay=page.getByRole('tab',{name:'Imported curves',exact:true});
+ await expect(overlay).toHaveAttribute('aria-selected','true');
+ await expect(chart).toHaveAttribute('data-raw-point-count','5');
+ await page.getByRole('tab',{name:'source.aph',exact:true}).click();
+ await page.locator('header').getByRole('button',{name:'Undo',exact:true}).click();
+ await expect(chart).toHaveAttribute('data-raw-point-count','2');
+ await page.locator('header').getByRole('button',{name:'Redo',exact:true}).click();
+ await expect(chart).toHaveAttribute('data-raw-point-count','5');
+ await overlay.click();
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const graph=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(graph.datasets.map(d=>d.source.displayName)).toEqual(['short.txt','long.txt']);
+ expect(graph.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[21,22],[23,24]],[[31,32],[33,34],[35,36]]]);
+});
