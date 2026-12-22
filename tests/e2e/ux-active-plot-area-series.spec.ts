@@ -1,0 +1,37 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {addPairs,createProject} from '../../src/domain/model';
+import {plotAreas,type PlotArea} from '../../src/domain/plotAreas';
+import {downloadedGraph} from './projectDownload';
+
+test('switching overlapping plot areas retargets the open series editor and isolates changes',async({page})=>{
+ await page.setViewportSize({width:760,height:650});
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ const p=addPairs(addPairs(createProject(),[{x:0,y:1},{x:6,y:8}],'Small'),[{x:0,y:1100},{x:6,y:1800}],'Large');
+ const [small,large]=p.series;
+ p.viewport={xMin:-1,xMax:7,yMin:0,yMax:10};
+ const a:PlotArea={id:'small-area',name:'Small area',frame:[.2,.16,.76,.62],axes:structuredClone(p.axes),viewport:p.viewport,seriesIds:[small.id],objectIds:[],legend:p.legend};
+ const b:PlotArea={...a,id:'large-area',name:'Large area',frame:[.26,.23,.82,.69],axes:structuredClone(p.axes),viewport:{...p.viewport,yMin:1000,yMax:2000},seriesIds:[large.id]};
+ p.extensions.plotAreas={version:1,activeId:a.id,areas:[a,b]};
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Areas.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await expect(page.locator('[data-plot-area]')).toHaveCount(2);
+ const header=(name:string)=>page.locator('header').getByRole('button',{name,exact:true});
+ await header('Graph properties').click();
+ const current=page.locator('.graph-properties').getByLabel('Current series');
+ await expect(current).toHaveValue(small.id);
+ await page.getByRole('button',{name:'Collapse panel',exact:true}).click();
+ await page.getByRole('combobox',{name:'Plot area',exact:true}).selectOption(b.id);
+ await page.getByRole('button',{name:'Expand panel',exact:true}).click();
+ await expect(current).toHaveValue(large.id);
+ await page.locator('.graph-properties').getByLabel('Visible',{exact:true}).uncheck();
+ await expect(page.locator(`[data-plot-area="${b.id}"] [data-series="${large.id}"]`)).toHaveCount(0);
+ await expect(page.locator(`[data-plot-area="${a.id}"] [data-series="${small.id}"]`)).toHaveCount(1);
+ const pending=page.waitForEvent('download');
+ await header('Save').click();
+ const got=await downloadedGraph(await readFile((await(await pending).path())!)),parts=plotAreas(got)!;
+ expect(parts.activeId).toBe(b.id);
+ expect(parts.areas.map(area=>area.viewport)).toEqual([a.viewport,b.viewport]);
+ expect(got.series).toEqual([small,{...large,visible:false}]);
+ expect(got.datasets).toEqual(p.datasets);
+});
