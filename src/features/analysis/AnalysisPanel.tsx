@@ -169,7 +169,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     if (kind === 'savitzky-golay') { result.window = windowSize; result.degree = sgDegree; }
     if (kind === 'moving-average') result.window = windowSize;
     if (selection === 'x') result[isFit(kind) ? 'fitRange' : 'range'] = [parse(minText, 'MATH_RANGE', bounds[0]), parse(maxText, 'MATH_RANGE', bounds[1])];
-    if (selection === 'rows') result.rowRange = [parse(rowFrom, 'MATH_ROW_RANGE'), parse(rowTo, 'MATH_ROW_RANGE', dataset?.points.length)];
+    if (selection === 'rows') result.rowRange = [parse(rowFrom, 'MATH_ROW_RANGE', 1), parse(rowTo, 'MATH_ROW_RANGE', dataset?.points.length)];
     if (kind === 'interpolation') {
       result.extrapolate = extrapolate;
       if (xText.trim()) result.xValues = xText.trim().split(/[\s;]+/).map(value => parse(value, 'MATH_X_VALUES'));
@@ -245,7 +245,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     </ParameterGroup><ParameterGroup title={t('uiParameters')}>
     <Select label={t('analysisSelection')} value={selection} items={['all', 'x', 'rows'].map(value => [value, t(value === 'all' ? 'analysisAll' : value === 'x' ? 'analysisXRange' : 'analysisRows')])} onChange={setSelection} />
     {selection === 'x' && <div className="analysis-grid"><Field label={t('rangeMin')}><input type="text" inputMode="decimal" aria-label={t('rangeMin')} placeholder={Number.isFinite(bounds[0]) ? number(bounds[0]) : ''} value={minText} onChange={e => setMinText(e.target.value)} /></Field><Field label={t('rangeMax')}><input type="text" inputMode="decimal" aria-label={t('rangeMax')} placeholder={Number.isFinite(bounds[1]) ? number(bounds[1]) : ''} value={maxText} onChange={e => setMaxText(e.target.value)} /></Field></div>}
-    {selection === 'rows' && <div className="analysis-grid"><Field label={t('analysisRowFrom')}><input type="number" min="1" step="1" aria-label={t('analysisRowFrom')} value={rowFrom} onChange={e => setRowFrom(e.target.value)} /></Field><Field label={t('analysisRowTo')}><input type="number" min="1" step="1" aria-label={t('analysisRowTo')} placeholder={String(dataset?.points.length ?? '')} value={rowTo} onChange={e => setRowTo(e.target.value)} /></Field></div>}
+    {selection === 'rows' && <div className="analysis-grid"><Field label={t('analysisRowFrom')}><input type="number" min="1" step="1" aria-label={t('analysisRowFrom')} placeholder="1" value={rowFrom} onChange={e => setRowFrom(e.target.value)} /></Field><Field label={t('analysisRowTo')}><input type="number" min="1" step="1" aria-label={t('analysisRowTo')} placeholder={String(dataset?.points.length ?? '')} value={rowTo} onChange={e => setRowTo(e.target.value)} /></Field></div>}
     {(kind === 'savitzky-golay' || kind === 'moving-average') && <NumberField label={t('window')} value={windowSize} min={1} step={1} onChange={setWindowSize} />}
     {kind === 'polynomial-fit' && <NumberField label={t('degree')} value={polyDegree} min={1} max={3} step={1} onChange={setPolyDegree} />}
     {kind === 'savitzky-golay' && <NumberField label={t('degree')} value={sgDegree} min={0} step={1} onChange={setSgDegree} />}

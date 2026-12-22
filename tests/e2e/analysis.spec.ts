@@ -285,3 +285,22 @@ test('keyboard focus survives Worker validation, preview and applying a result',
     expect(requests).toBe(1);
   }finally{release();await page.unroute(pattern)}
 });
+test('clearing either row bound uses the visible default when computing a result', async ({page})=>{
+  await page.goto('/');await enterEditor(page);
+  await importSource(page,'X;Y\n0;1\n1;3\n2;5\n3;20');
+  const panel=await openAnalysis(page);
+  await panel.locator('select').filter({has:page.locator('option[value="rows"]')}).selectOption('rows');
+  const rows=panel.locator('.analysis-grid input[type=number]');
+  await rows.first().fill('');
+  await expect(rows.first()).toHaveAttribute('placeholder','1');
+  await expect(rows.last()).toHaveAttribute('placeholder','4');
+  await rows.last().fill('3');
+  await rows.first().fill('0');
+  await expect(panel.getByRole('button',{name:analysisRunLabel,exact:true})).toBeDisabled();
+  await rows.first().fill('');
+  await calculate(panel);
+  await panel.locator('.analysis-preview-actions .primary').click();
+  const result=await saved(page);
+  expect(result.calculations[0].parameters.rowRange).toEqual([1,3]);
+  expect(result.calculations[0].summary).toMatchObject({a:expect.closeTo(2,12),b:expect.closeTo(1,12)});
+});
