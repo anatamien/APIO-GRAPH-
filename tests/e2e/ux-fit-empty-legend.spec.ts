@@ -1,0 +1,22 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {addPairs,createProject} from '../../src/domain/model';
+import {downloadedGraph} from './projectDownload';
+test('Fit all ignores a data-positioned legend with no visible rows',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ const p=addPairs(addPairs(createProject(),[{x:1,y:2},{x:2,y:4}],'First'),[{x:3,y:5},{x:4,y:7}],'Second');
+ p.series.forEach(s=>s.visible=false);
+ p.viewport={xMin:0,xMax:10,yMin:0,yMax:10};
+ p.legend={visible:true,anchor:{mode:'data',x:100,y:200}};
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Hidden graph.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await expect(page.getByTestId('chart')).toBeVisible();
+ await expect(page.locator('[data-series]')).toHaveCount(0);
+ await page.locator('header').getByRole('button',{name:'Fit all',exact:true}).click();
+ const pending=page.waitForEvent('download');
+ await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const saved=await downloadedGraph(await readFile((await (await pending).path())!));
+ expect(saved.viewport).toEqual(p.viewport);
+ expect(saved.legend).toEqual(p.legend);
+ expect(saved.series).toEqual(p.series);
+});

@@ -27,14 +27,16 @@ export function fitContentResult(p:ProjectDocument,width:number,height:number,av
  let xMin=Infinity,xMax=-Infinity,yMin=Infinity,yMax=-Infinity;
  const add=(a:XY)=>{if(Number.isFinite(a.x)&&Number.isFinite(a.y)){xMin=Math.min(xMin,a.x);xMax=Math.max(xMax,a.x);yMin=Math.min(yMin,a.y);yMax=Math.max(yMax,a.y)}};
  let markerRadius=2;
- for(const s of p.series)if(s.visible&&!p.calculations.some(c=>c.resultDatasetId===s.datasetId&&c.status!=='valid')){
+ const visibleSeries=p.series.filter(s=>s.visible&&!p.calculations.some(c=>c.resultDatasetId===s.datasetId&&c.status!=='valid'));
+ const fitLegend=p.legend.visible&&p.legend.anchor.mode!=='page'&&visibleSeries.length>0;
+ for(const s of visibleSeries){
   markerRadius=Math.max(markerRadius,s.mode==='line'?s.style.strokeWidthPt:s.style.markerSizePt);
   const d=p.datasets.find(d=>d.id===s.datasetId);if(d){const bounds=plottedBounds(p,d,s);add({x:bounds.minX,y:bounds.minY});add({x:bounds.maxX,y:bounds.maxY})}
  }
  const objects=p.objects.filter(o=>o.visible&&o.type!=='line'&&o.type!=='table'&&o.anchors.some(a=>a.mode!=='page'));
  const glyphSizes=new Map(objects.filter(o=>['text','callout'].includes(o.type)&&o.anchors[o.type==='callout'?1:0]?.mode!=='page').map(o=>{const b=layoutText(o).bounds,r=textRotation(p,o.id)*Math.PI/180;return [o.id,{width:Math.abs(b.width*Math.cos(r))+Math.abs(b.height*Math.sin(r)),height:Math.abs(b.width*Math.sin(r))+Math.abs(b.height*Math.cos(r))}]}));
  for(const o of objects)for(const a of o.anchors)if(a.mode!=='page'){const at=resolveAnchor(p,a);if(o.type!=='range-y'&&Number.isFinite(at.x)){xMin=Math.min(xMin,at.x);xMax=Math.max(xMax,at.x)}if(o.type!=='range-x'&&Number.isFinite(at.y)){yMin=Math.min(yMin,at.y);yMax=Math.max(yMax,at.y)}}
- if(p.legend.visible&&p.legend.anchor.mode!=='page')add(resolveAnchor(p,p.legend.anchor));
+ if(fitLegend)add(resolveAnchor(p,p.legend.anchor));
  const hasX=Number.isFinite(xMin),hasY=Number.isFinite(yMin);if(!hasX&&!hasY)return unchanged;
  if(!hasX){xMin=p.viewport.xMin;xMax=p.viewport.xMax}if(!hasY){yMin=p.viewport.yMin;yMax=p.viewport.yMax}
  const finite=(n:number)=>Math.max(-Number.MAX_VALUE,Math.min(Number.MAX_VALUE,n));
@@ -50,7 +52,7 @@ export function fitContentResult(p:ProjectDocument,width:number,height:number,av
   // Scaling cannot make fixed-size glyphs smaller. Fit their anchors on an
   // impossible axis, leaving font size and all scientific coordinates intact.
   for(const o of objects){const b=movableBounds(p,o,c),glyph=glyphSizes.get(o.id);if(o.type!=='range-y'&&(!glyph||glyph.width<=safe.right-safe.left)){bounds.left=Math.min(bounds.left,b.left);bounds.right=Math.max(bounds.right,b.right)}if(o.type!=='range-x'&&(!glyph||glyph.height<=safe.bottom-safe.top)){bounds.top=Math.min(bounds.top,b.top);bounds.bottom=Math.max(bounds.bottom,b.bottom)}}
-  if(p.legend.visible&&p.legend.anchor.mode!=='page'){const a=anchorPixel(p,p.legend.anchor,c);bounds.left=Math.min(bounds.left,a.x);bounds.top=Math.min(bounds.top,a.y-10);bounds.right=Math.max(bounds.right,a.x+34+Math.max(0,...p.series.filter(s=>s.visible).map(s=>s.name.length*7.21)));bounds.bottom=Math.max(bounds.bottom,a.y+p.series.filter(s=>s.visible).length*23)}
+  if(fitLegend){const a=anchorPixel(p,p.legend.anchor,c);bounds.left=Math.min(bounds.left,a.x);bounds.top=Math.min(bounds.top,a.y-10);bounds.right=Math.max(bounds.right,a.x+34+Math.max(0,...visibleSeries.map(s=>s.name.length*7.21)));bounds.bottom=Math.max(bounds.bottom,a.y+visibleSeries.length*23)}
   const left=Math.max(0,safe.left-bounds.left),right=Math.max(0,bounds.right-safe.right),top=Math.max(0,safe.top-bounds.top),bottom=Math.max(0,bounds.bottom-safe.bottom);
   if(Math.max(left,right,top,bottom)<.1)break;
   const sx=span(view.xMin,view.xMax)*2/(safe.right-safe.left),sy=span(view.yMin,view.yMax)*2/(safe.bottom-safe.top);
