@@ -162,3 +162,19 @@ test('overlay keeps axis labels with canonically equivalent Unicode units',async
  expect(graph.axes.x.label).toBe('Distance (\u00c5)');
  expect(graph.axes.y.label).toBe('Y');
 });
+
+test('XY measurement files join a batch with TXT files',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible();
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  data.items.add(new File(['1 2\n3 4'],'standard.XY'));
+  data.items.add(new File(['5 6\n7 8'],'run.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click({timeout:3500});
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','4');
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const graph=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(graph.datasets.map(d=>d.source.displayName)).toEqual(['standard.XY','run.txt']);
+ expect(graph.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[5,6],[7,8]]]);
+});

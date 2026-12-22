@@ -3,7 +3,7 @@ import {fitView} from '../../domain/geometry';
 import type {DroppedFile} from '../../platform/files';
 import {decodeText,parseText,type ParsedTable,type ParseOptions} from './parser';
 
-export const isBatchText = (name:string) => /\.(txt|csv|tsv)$/i.test(name);
+export const isBatchText = (name:string) => /\.(txt|csv|tsv|xy)$/i.test(name);
 const options:ParseOptions={delimiter:'auto',decimal:'auto',header:'auto',comments:true};
 const palette=['#0072B2','#D55E00','#009E73','#CC79A7','#9D7400','#6058AA','#597900','#A84836','#007F89','#584353'];
 
