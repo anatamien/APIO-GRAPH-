@@ -97,7 +97,9 @@ export function ChartCanvas({project:p,axisLabelSource,onObjectProperties,object
  const pointerDown=(e:PointerEvent<SVGSVGElement>)=>{
   if(previewing)return;const pos=pixel(e);
   if(e.button===1||(e.button===0&&(tool==='pan'||space))){e.preventDefault();clear();setHover([]);gesture.current={kind:'pan',start:pos,anchor:anchorAt(pos,true),pointerId:e.pointerId,before:p};captured.current=e.currentTarget;captured.current.setPointerCapture(e.pointerId);return}
-  if(e.button!==0||axisDraft||textDraft&&textDraft.cellIndex===undefined)return;const hit=document.elementFromPoint(e.clientX,e.clientY)??e.target as Element;let target=hit.closest('[data-target]')?.getAttribute('data-target');
+  if(e.button!==0||textDraft&&textDraft.cellIndex===undefined)return;
+  if(axisDraft)window.dispatchEvent(new Event('apio:commit-editor'));
+  const hit=document.elementFromPoint(e.clientX,e.clientY)??e.target as Element;let target=hit.closest('[data-target]')?.getAttribute('data-target');
   if(textDraft?.cellIndex!==undefined&&hit.closest('[data-object]')?.getAttribute('data-object')===textDraft.object?.id&&Number(hit.closest('[data-table-cell]')?.getAttribute('data-table-cell'))===textDraft.cellIndex){e.preventDefault();return}
   const signal=signalInteraction?.getSnapshot();
   if(!readOnly&&tool==='select'&&signal&&(signal.mode==='nodes'||signal.mode==='background')&&pos.x>=c.left&&pos.x<=c.right&&pos.y>=c.top&&pos.y<=c.bottom){
