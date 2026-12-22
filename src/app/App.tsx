@@ -155,7 +155,13 @@ export function App(){
   if(target.readOnly){setNotice(t('readOnly'));return false}
   if(target.origin&&workspace.current.unified){try{const isolated=new Workspace();isolated.tabs=[target];isolated.activeId=target.id;const bytes=await workspaceBytes(captureWorkspace(isolated)),path=await saveWorkspaceFile(bytes,graphFilename(target,t('graph')),true);if(path){setNotice(t('saved'));return true}return false}catch(error){setError(String(error));return false}}
   if(target.origin){try{const confirmSaved=target.origin.history.saveCheckpoint(),path=await saveOrigin(target.origin,target.path??graphFilename(target,t('graph')),saveAs);if(!path)return false;workspace.current.savedPath(target,path);if(!workspace.current.unified)confirmSaved();await persistRecovery();setNotice(t('saved'));render();return true}catch(e){setError(String(e));return false}}
-  try{const confirmSaved=target.history.saveCheckpoint(),q=target.history.current,output={...q,project:{...q.project,updatedAt:new Date().toISOString()}},bytes=isDesktop()?await serializeBytesAsync(output,true):await serializeAsync(output,true),path=await saveProject(bytes,target.path??graphFilename(target,t('graph')),saveAs);if(!path)return false;workspace.current.savedPath(target,path);target.placeholder=false;if(!workspace.current.unified)confirmSaved();await persistRecovery();setNotice(t('saved'));render();return true}catch(e){setError(String(e));return false}
+  try{
+   const copy=saveAs&&workspace.current.unified,filename=(copy?null:target.path)??graphFilename(target,t('graph'));
+   const confirmSaved=target.history.saveCheckpoint(),q=target.history.current,output={...q,project:{...q.project,updatedAt:new Date().toISOString()}},bytes=isDesktop()?await serializeBytesAsync(output,true):await serializeAsync(output,true),path=await saveProject(bytes,filename,saveAs);
+   if(!path)return false;
+   if(!copy){workspace.current.savedPath(target,path);target.placeholder=false;if(!workspace.current.unified)confirmSaved();await persistRecovery()}
+   setNotice(t('saved'));render();return true;
+  }catch(e){setError(String(e));return false}
  };
  const save=async(saveAs=false,target:GraphTab=active):Promise<boolean>=>{window.dispatchEvent(new Event('apio:commit-editor'));
   if(!workspace.current.unified)return saveSingle(saveAs,target);
