@@ -317,3 +317,39 @@ test('batch overlay parses each decimal format without reordering duplicate X va
  const sourceRows=doc.extensions.sourceRows as Record<string,Record<string,number>>;
  expect(doc.datasets.map(d=>d.points.map(p=>sourceRows[d.id][p.id]))).toEqual([[3,4,5],[2,3]]);
 });
+
+test('a partially imported batch reopens from APH with both graphs and source rows',async({page,browser})=>{
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ await page.evaluate(()=>{
+  const d=new DataTransfer();
+  d.items.add(new File(['# instrument A\nX;Y\n1;2\n3;4'],'alpha.txt'));
+  d.items.add(new File(['X;Y\n5;bad\n7;8'],'broken.txt'));
+  d.items.add(new File(['X;Y\n5;6\n7;8'],'beta.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'Separate tabs',exact:true}).click();
+ await expect(page.getByRole('dialog')).toContainText('Imported files: 2');
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('tab',{name:'beta',exact:true})).toHaveAttribute('aria-selected','true');
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const bytes=await readFile((await (await pending).path())!);
+ const fresh=await browser.newPage({baseURL:new URL(page.url()).origin});
+ try{
+  await fresh.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+  await fresh.goto('/');
+  await fresh.locator('input[type=file]').first().setInputFiles({name:'partial-batch.aph',mimeType:'application/octet-stream',buffer:bytes});
+  await expect(fresh.getByRole('tab')).toHaveCount(2);
+  await expect(fresh.getByRole('tab',{name:'beta',exact:true})).toHaveAttribute('aria-selected','true');
+  for(const [name,rows,pairs] of [['alpha',[3,4],[[1,2],[3,4]]],['beta',[2,3],[[5,6],[7,8]]]] as const){
+   await fresh.getByRole('tab',{name,exact:true}).click();
+   await expect(fresh.getByTestId('chart')).toHaveAttribute('data-raw-point-count','2');
+   const pending=fresh.waitForEvent('download');await fresh.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+   const saved=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+   const dataset=saved.datasets[0];
+   expect(dataset.source.displayName).toBe(name+'.txt');
+   expect(dataset.points.map(({x,y})=>[x,y])).toEqual(pairs);
+   const mappings=saved.extensions.sourceRows as Record<string,Record<string,number>>;
+   expect(dataset.points.map(point=>mappings[dataset.id][point.id])).toEqual(rows);
+  }
+ }finally{await fresh.close()}
+});
