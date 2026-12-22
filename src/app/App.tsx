@@ -223,6 +223,7 @@ export function App(){
     setNotice(unsupported?t('batchUnsupported').replace('{file}',()=>unsupported.name):t('batchMixed'));
     return;
    }
+   const batchOpener=document.activeElement;
    const mode=await choose(t('batchPrompt').replace('{n}',String(files.length)),[{key:'overlay',text:t('batchOverlay')},{key:'tabs',text:t('batchTabs')},{key:'cancel',text:t('cancel')}]);
    if(mode!=='tabs'&&mode!=='overlay')return;
    const controller=new AbortController();
@@ -242,6 +243,13 @@ export function App(){
     const imported=files.length-failed.length;
     const summary=imported?t('batchDone').replace('{n}',String(imported)):t('batchNone');
     setNotice(failed.length?'':summary);
+    if(!failed.length&&prepared.length&&batchOpener?.getAttribute('role')==='tab'){
+     const destination=workspace.current.activeId;
+     requestAnimationFrame(()=>{
+      if(workspace.current.activeId===destination&&(document.activeElement===batchOpener||document.activeElement===document.body))
+       document.getElementById('graph-tab-'+destination)?.focus();
+     });
+    }
     if(failed.length){
      setOriginLoading(null);
      await choose(summary+'\n'+t('batchSkipped')+'\n'+failed.map(({name,reason,line,column})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))+(line===undefined?'':t(column===undefined?'batchErrorLine':'batchErrorCell').replace('{n}',String(line)).replace('{col}',String(column)))).join('\n'),[{key:'cancel',text:t('close')}]);

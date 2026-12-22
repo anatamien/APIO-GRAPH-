@@ -278,3 +278,25 @@ test('batch overlay is a separate project and leaves the existing source graph u
  expect(original.axes).toEqual(seed.axes);
  expect(original.datasets).toEqual(seed.datasets);
 });
+
+test('keyboard batch success focuses the active destination tab',async({page})=>{
+ await page.setViewportSize({width:520,height:360});
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ const seed=addPairs(createProject(),[{x:2,y:5},{x:7,y:11}],'Previous measurement');
+ await page.locator('input[type=file]').first().setInputFiles({name:'source.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(seed))});
+ const opener=page.getByRole('tab',{name:'source.aph',exact:true});
+ await opener.focus();
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  data.items.add(new File(['1 2\n3 4'],'first.txt'));
+  data.items.add(new File(['5 6\n7 8'],'second.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await expect(page.getByRole('dialog').getByRole('button',{name:'One graph',exact:true})).toBeFocused();
+ await page.keyboard.press('Tab');
+ await expect(page.getByRole('dialog').getByRole('button',{name:'Separate tabs',exact:true})).toBeFocused();
+ await page.keyboard.press('Enter');
+ const newActive=page.getByRole('tab',{name:'second',exact:true});
+ await expect(newActive).toHaveAttribute('aria-selected','true');
+ await expect(newActive).toBeFocused();
+});
