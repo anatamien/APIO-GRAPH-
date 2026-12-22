@@ -44,9 +44,11 @@ type Preview={result:XrdResult;snapshot:ProjectDocument;sourceId:string;paramete
 type Radiation=ImportedXrdScan['radiation'];
 addTranslations({'xrd.importScanHeading':['Импорт измерения','Import measurement']});
 
+function savedSetup(initial:XrdParameters):XrdParameters {return structuredClone({phases:initial.phases,settings:initial.settings,weightMode:initial.weightMode,...(initial.calibrationId?{calibrationId:initial.calibrationId,calibrationConditionsConfirmed:initial.calibrationConditionsConfirmed,calibrationScope:initial.calibrationScope}:{}),...(initial.refinement?{refinement:initial.refinement}:{})});}
+
 export function XrdPanel({project:p,t,onChange,onClose,choose,sourceSeriesId,calculationId,onOperation,onDataResults,onSourcePicked}:AnalysisPanelProps&{onOperation:(kind:CalculationKind)=>void}){
  const editing=p.calculations.find(c=>c.id===calculationId&&c.kind==='xrd-fit'),index=dependencyIndex(p),initial=editing?.parameters as unknown as XrdParameters|undefined;
- const [sourceId,setSourceId]=useState(editing?`dataset:${editing.sourceDatasetIds[0]}`:sourceSeriesId??p.series[0]?.id??''),[params,setParams]=useState<XrdParameters>(()=>initial?structuredClone({phases:initial.phases,settings:initial.settings,weightMode:initial.weightMode,...(initial.calibrationId?{calibrationId:initial.calibrationId,calibrationConditionsConfirmed:initial.calibrationConditionsConfirmed,calibrationScope:initial.calibrationScope}:{}),...(initial.refinement?{refinement:initial.refinement}:{})}):{phases:[],settings:initialXrdSettings(),weightMode:'counting'}),[name,setName]=useState(String(editing?.parameters.resultName??'')),[confirmed,setConfirmed]=useState(!!editing),[manual,setManual]=useState(!!initial?.settings.anchors),[anchorText,setAnchorText]=useState(initial?.settings.anchors?.anchors.map(a=>[a.two_theta_deg,a.level,a.tolerance].join('\t')).join('\n')??''),[reviewed,setReviewed]=useState(initial?.settings.anchors?.reviewed??false),[preview,setPreview]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[stage,setStage]=useState('starting'),[error,setError]=useState(''),[banks,setBanks]=useState<ImportedXrdScan[]>([]),[bank,setBank]=useState('0'),[importName,setImportName]=useState(''),[inspectionReady,setInspectionReady]=useState(false),[parameterInspectionPending,setInspectionPending]=useState(false);
+ const [sourceId,setSourceId]=useState(editing?`dataset:${editing.sourceDatasetIds[0]}`:sourceSeriesId??p.series[0]?.id??''),[params,setParams]=useState<XrdParameters>(()=>initial?savedSetup(initial):{phases:[],settings:initialXrdSettings(),weightMode:'counting'}),[name,setName]=useState(String(editing?.parameters.resultName??'')),[confirmed,setConfirmed]=useState(!!editing),[manual,setManual]=useState(!!initial?.settings.anchors),[anchorText,setAnchorText]=useState(initial?.settings.anchors?.anchors.map(a=>[a.two_theta_deg,a.level,a.tolerance].join('\t')).join('\n')??''),[reviewed,setReviewed]=useState(initial?.settings.anchors?.reviewed??false),[preview,setPreview]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[stage,setStage]=useState('starting'),[error,setError]=useState(''),[banks,setBanks]=useState<ImportedXrdScan[]>([]),[bank,setBank]=useState('0'),[importName,setImportName]=useState(''),[inspectionReady,setInspectionReady]=useState(false),[parameterInspectionPending,setInspectionPending]=useState(false);
  const appliedParameters=useRef(params),discardPending=useRef(false);
  const hasPendingSetup=!!preview||(params!==appliedParameters.current&&(params.phases.length>0||appliedParameters.current.phases.length>0));
  const closeSetup=()=>{
@@ -65,6 +67,24 @@ export function XrdPanel({project:p,t,onChange,onClose,choose,sourceSeriesId,cal
  const [rmrsDraftId,setRmrsDraftId]=useState<string>();
  const [independent,setIndependent]=useState(initial?.settings.anchors?.independent_of_profile??false);
  const methodHistory=useRef<{structural?:StructuralModeSnapshot;decomposition?:XrdDecompositionSettings}>({});
+ // Undo/Redo can replace the saved calculation without closing this editor.
+ const lastSavedSetup=useRef(initial);
+ useEffect(()=>{
+  if(lastSavedSetup.current===initial)return;
+  lastSavedSetup.current=initial;
+  if(!initial)return;
+  const restored=savedSetup(initial);
+  appliedParameters.current=restored;
+  methodHistory.current={};
+  setParams(restored);
+  setConfirmed(true);
+  setName(String(editing?.parameters.resultName??''));
+  const anchors=restored.settings.anchors;
+  setManual(!!anchors);
+  setAnchorText(anchors?.anchors.map(a=>[a.two_theta_deg,a.level,a.tolerance].join('\t')).join('\n')??'');
+  setReviewed(anchors?.reviewed??false);
+  setIndependent(anchors?.independent_of_profile??false);
+ },[initial,editing?.parameters.resultName]);
  const previewResult=preview?.result;
  const previewPoints=useMemo(()=>previewResult?{source:Array.from(previewResult.x,(x,i)=>({x,y:previewResult.observed[i]})),calculated:Array.from(previewResult.x,(x,i)=>({x,y:previewResult.calculated[i]}))}:null,[previewResult]);
  const native=nativeXrdAvailable(),client=useRef(new XrdClient()),version=useRef(0);
