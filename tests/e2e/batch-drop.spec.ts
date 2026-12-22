@@ -106,3 +106,26 @@ test('overlay distinguishes two dropped files with the same filename',async({pag
  expect(saved.datasets.map(d=>d.source.displayName)).toEqual(['scan.txt','scan.txt']);
  expect(saved.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[5,6],[7,8]]]);
 });
+
+test('a second drop while choosing destination tells the user to retry without replacing the first batch',async({page})=>{
+ await page.setViewportSize({width:520,height:360});
+ const send=(prefix:string)=>page.evaluate(p=>{
+  const d=new DataTransfer();
+  for(let i=0;i<2;i++)d.items.add(new File(['X;Y\n1;2\n3;4'],p+'-'+i+'.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ },prefix);
+ await send('first');
+ const dialog=page.getByRole('dialog');
+ await expect(dialog.getByRole('button',{name:'One graph',exact:true})).toBeFocused();
+ await send('second');
+ await expect(dialog.getByRole('status')).toHaveText('The new files were not added. Drop them again after closing this dialog.');
+ await expect(dialog.getByRole('button',{name:'One graph',exact:true})).toBeFocused();
+ await dialog.getByRole('button',{name:'Separate tabs',exact:true}).click();
+ await expect(page.getByRole('tab',{name:'first-0',exact:true})).toBeVisible();
+ await expect(page.getByRole('tab',{name:'second-0',exact:true})).toHaveCount(0);
+ await send('second');
+ await expect(dialog).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByRole('tab')).toHaveCount(2);
+});

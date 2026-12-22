@@ -1,6 +1,6 @@
 import {useId,useLayoutEffect,useRef} from 'react';
 
-export function DecisionDialog({message,buttons,onSelect}:{message:string;buttons:readonly {key:string;text:string}[];onSelect:(key:string)=>void}){
+export function DecisionDialog({message,feedback,buttons,onSelect}:{message:string;feedback?:string;buttons:readonly {key:string;text:string}[];onSelect:(key:string)=>void}){
  const messageId=useId(),node=useRef<HTMLElement>(null),messageNode=useRef<HTMLParagraphElement>(null),opener=useRef(document.activeElement);
  const scrollMessage=buttons.length===1&&message.includes('\n');
  useLayoutEffect(()=>{
@@ -17,5 +17,5 @@ export function DecisionDialog({message,buttons,onSelect}:{message:string;button
   const controls=event.currentTarget.querySelectorAll<HTMLElement>('[tabindex="0"],button:not(:disabled)'),first=controls[0],last=controls[controls.length-1];
   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
- }}><p ref={messageNode} id={messageId} tabIndex={scrollMessage?0:undefined} style={{whiteSpace:'pre-wrap'}}>{message}</p><div className="row">{buttons.map((button,i)=><button key={button.key} className={i===0?'primary':''} onClick={()=>onSelect(button.key)}>{button.text}</button>)}</div></section></div>;
+ }}><p ref={messageNode} id={messageId} tabIndex={scrollMessage?0:undefined} style={{whiteSpace:'pre-wrap'}}>{message}</p>{feedback&&<div role="status">{feedback}</div>}<div className="row">{buttons.map((button,i)=><button key={button.key} className={i===0?'primary':''} onClick={()=>onSelect(button.key)}>{button.text}</button>)}</div></section></div>;
 }

@@ -57,6 +57,7 @@ addTranslations({workspaceOpen:['Открыть все графики из фа�
 addTranslations({
  batchPrompt:['Файлов: {n}. Куда построить графики? X и Y берутся из первых двух столбцов.','{n} files. Where should APIO plot them? X and Y come from the first two columns.'],
  batchOverlay:['Один график','One graph'],batchTabs:['Отдельные вкладки','Separate tabs'],batchTitle:['Импортированные кривые','Imported curves'],
+ batchDropBusy:['Новые файлы не добавлены. Перетащи их снова после закрытия этого окна.','The new files were not added. Drop them again after closing this dialog.'],
  batchReading:['Читаем файлы','Reading files'],batchDone:['Импортировано файлов: {n}','Imported files: {n}'],
  batchNone:['Ни один файл не импортирован.','No files were imported.'],
  batchSkipped:['Не импортированы (можно открыть по одному):','Not imported (you can open these individually):'],
@@ -65,7 +66,7 @@ addTranslations({
  batchMixed:['Таблицы и проекты нужно переносить отдельно.','Drop data files and projects separately.'],
 });
 type PanelName='objects'|'series'|'data-results'|'none'|'import'|'table'|'analysis'|'export'|'settings'|'history';
-interface Decision {message:string;buttons:{key:string;text:string}[];resolve:(s:string)=>void}
+interface Decision {message:string;feedback?:string;buttons:{key:string;text:string}[];resolve:(s:string)=>void}
 export function App(){
  const workspace=useRef(new Workspace()),recoveryQueue=useRef(Promise.resolve()),startupRecoveryPending=useRef(true),startupGate=useRef(Promise.resolve());const [,refresh]=useState(0);const render=()=>refresh(n=>n+1);
  const active=workspace.current.active,history=active.history,readOnly=active.readOnly;
@@ -190,7 +191,12 @@ export function App(){
  }catch(e){if((e instanceof DOMException&&e.name==='AbortError')||String(e).includes('ORIGIN_CANCELLED'))return;setError(`${file.name}: ${String(e)}`)}};
  const dropBusy=useRef(false);
  const drop=async(files:readonly DroppedFile[])=>{
-  if(!files.length||dropBusy.current||decision||originLoading)return;
+  if(!files.length)return;
+  if(dropBusy.current&&decision){
+   setDecision(current=>current?{...current,feedback:t('batchDropBusy')}:current);
+   return;
+  }
+  if(dropBusy.current||decision||originLoading)return;
   dropBusy.current=true;
   try{
    await startupGate.current;
@@ -329,6 +335,6 @@ export function App(){
   {originLoading&&!decision&&<Modal title={t(loadingLabel)} onClose={()=>originLoading.abort()} footer={<button onClick={()=>originLoading.abort()}>{t('cancel')}</button>}/>}
   {notice&&<div className="toast" role="status">{notice}</div>}
   {error&&<Modal title={t('error')} role="alertdialog" onClose={()=>setError('')} footer={<button className="primary" onClick={()=>setError('')}>{t('close')}</button>}><p>{errorMessage(error,t)}</p><details><summary>{t('details')}</summary><pre>{error}</pre></details></Modal>}
-  {decision&&<DecisionDialog message={decision.message} buttons={decision.buttons} onSelect={key=>{decision.resolve(key);setDecision(null)}}/>}
+  {decision&&<DecisionDialog message={decision.message} feedback={decision.feedback} buttons={decision.buttons} onSelect={key=>{decision.resolve(key);setDecision(null)}}/>}
  </div></UiPreferencesProvider>
 }
