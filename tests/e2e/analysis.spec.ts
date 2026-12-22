@@ -341,3 +341,27 @@ test('switching the analysis source does not carry a previous source result name
   expect(result.calculations[0].sourceDatasetIds).toEqual([project.series[1].datasetId]);
   expect(result.calculations[0].parameters.resultName).toMatch(/Second scan$/);
 });
+
+test('the X range explains invalid bounds before starting a calculation and recovers when corrected', async ({page})=>{
+  await page.goto('/');await enterEditor(page);
+  await importSource(page,'X;Y\n0;1\n1;3\n2;5\n3;20');
+  const panel=await openAnalysis(page);
+  await panel.locator('select').filter({has:page.locator('option[value="x"]')}).selectOption('x');
+  const range=panel.locator('.analysis-grid input[inputmode=decimal]');
+  const run=panel.getByRole('button',{name:analysisRunLabel,exact:true});
+  await range.first().fill('2');
+  await range.last().fill('1');
+  await expect(run).toBeDisabled();
+  await expect(panel.locator('.analysis-disabled-reason')).toBeVisible();
+  await range.first().fill('oops');
+  await expect(run).toBeDisabled();
+  await range.first().fill('0');
+  await range.last().fill('2');
+  await expect(run).toBeEnabled();
+  await expect(panel.locator('.analysis-disabled-reason')).toHaveCount(0);
+  await calculate(panel);
+  await panel.locator('.analysis-preview-actions .primary').click();
+  const result=await saved(page);
+  expect(result.calculations[0].parameters.fitRange).toEqual([0,2]);
+  expect(result.calculations[0].summary).toMatchObject({a:expect.closeTo(2,12)});
+});
