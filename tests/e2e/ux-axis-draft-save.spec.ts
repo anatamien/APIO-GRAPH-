@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {addPairs,createProject} from '../../src/domain/model';
+import {downloadedGraph} from './projectDownload';
+test('Save commits a pending inline axis title exactly once', async ({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',theme:'dark',density:'standard'})));
+ const p=addPairs(createProject(),[{x:1,y:2},{x:2,y:4}],'Signal');
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Axis title.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ const title=page.locator('[data-axis-label=x]');
+ await title.dblclick();
+ const edit=page.locator('.inline-axis input');
+ await edit.fill('Temperature');
+ const download=page.waitForEvent('download');
+ await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const saved=await downloadedGraph(await readFile((await (await download).path())!));
+ expect(saved.axes.x.label).toBe('Temperature');
+ await expect(edit).toHaveCount(0);
+ await page.locator('header').getByRole('button',{name:'Undo',exact:true}).click();
+ await expect(title).toHaveText('X');
+});

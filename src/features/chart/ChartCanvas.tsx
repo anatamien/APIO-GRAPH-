@@ -189,6 +189,9 @@ export function ChartCanvas({project:p,axisLabelSource,onObjectProperties,object
  const editingCell=textDraft?.object?.table&&textDraft.cellIndex!==undefined?layoutTable(textDraft.object.table,textDraft.object.style).cells.find(cell=>cell.index===textDraft.cellIndex):null;
  const finishText=()=>{if(!textDraft)return;const value=textDraft.value;if(textDraft.object?.table&&textDraft.cellIndex!==undefined){const object=textDraft.object,index=textDraft.cellIndex;onChange('EditObject',q=>({...q,objects:q.objects.map(o=>o.id===object.id&&o.table?{...o,table:{...o.table,cells:o.table.cells.map((cell,i)=>i===index?{...cell,text:replaceText(cell.text,value)}:cell)}}:o)}));setTextDraft(null);return}if(value.trim()){const o={...(textDraft.object??{...makeObject('text',[textDraft.anchor]),name:t('text')})};o.text=replaceText(o.text,value);onChange(textDraft.existingId?'EditObject':'AddObject',q=>({...q,objects:textDraft.existingId?q.objects.map(a=>a.id===textDraft.existingId?o:a):[...q.objects,{...o,zIndex:q.objects.length+1}]}));onSelect([]);if(!settings.repeatTool)setTool('select')}setTextDraft(null)};
  const finishAxis=()=>{if(!axisDraft||readOnly)return;const{axis,value}=axisDraft;if(value!==p.axes[axis].label)onChange('SetAxis',q=>({...q,axes:{...q.axes,[axis]:{...q.axes[axis],label:value}}}));setAxisDraft(null)};
+ // Save can dispatch twice (workspace and single graph). Flush a given draft only once.
+ useEffect(()=>{if(!axisDraft||readOnly)return;let flushed=false;const commit=()=>{if(flushed)return;flushed=true;finishAxis()};window.addEventListener('apio:commit-editor',commit);return()=>window.removeEventListener('apio:commit-editor',commit)});
+
  const doubleClick=(e:MouseEvent<SVGSVGElement>)=>{
   if(textDraft?.cellIndex!==undefined){if(textDraft.object)onObjectProperties?.(textDraft.object.id);return;}
   const hit=document.elementFromPoint(e.clientX,e.clientY)??e.target as Element;
