@@ -73,3 +73,19 @@ test('batch accepts the standard 2theta column header',async({page})=>{
  await page.getByRole('button',{name:'One graph',exact:true}).click();
  await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','4',{timeout:3000});
 });
+
+test('overlay labels only axes shared by all imported files',async({page})=>{
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  data.items.add(new File(['Time;Signal\n1;2\n3;4'],'time.txt'));
+  data.items.add(new File(['Temperature;Signal\n5;6\n7;8'],'temperature.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','4');
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const saved=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(saved.axes.x.label).toBe('X');
+ expect(saved.axes.y.label).toBe('Signal');
+ expect(saved.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[5,6],[7,8]]]);
+});

@@ -24,7 +24,7 @@ async function parse(text:string,signal:AbortSignal):Promise<ParsedTable>{
 export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'overlay'|'tabs',title:string,signal:AbortSignal){
  const graphs:ProjectDocument[]=[],failed:{name:string;reason:string}[]=[];
  let combined=createProject();
- let firstHeaders:string[]|undefined;
+ let sharedHeaders:string[]|undefined;
  for(const entry of files){
   signal.throwIfAborted();
   try{
@@ -42,14 +42,15 @@ export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'over
     const series=next.series.at(-1)!;
     series.style={...series.style,stroke:palette[series.order%palette.length],dash:(['solid','dash','dot','dash-dot'] as const)[Math.floor(series.order/palette.length)%4]};
     combined=next;
-    firstHeaders??=table.headers;
+    const labels=[table.headers[0]||'X',table.headers[1]||'Y'];
+    sharedHeaders=sharedHeaders?.map((label,i)=>label===labels[i]?label:['X','Y'][i])??labels;
    }else graphs.push(finish(next,name,table.headers));
   }catch(e){signal.throwIfAborted();failed.push({name:entry.name,reason:e instanceof Error?e.message:String(e)})}
   // Give the UI a frame between files even when every file is small.
   await new Promise<void>(resolve=>setTimeout(resolve,0));
  }
  signal.throwIfAborted();
- if(mode==='overlay'&&combined.datasets.length)graphs.push(finish(combined,title,firstHeaders??[]));
+ if(mode==='overlay'&&combined.datasets.length)graphs.push(finish(combined,title,sharedHeaders??[]));
  return {graphs,failed};
 }
 function finish(graph:ProjectDocument,title:string,headers:string[]){
