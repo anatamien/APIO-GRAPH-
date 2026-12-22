@@ -1,0 +1,23 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {addPairs,createProject} from '../../src/domain/model';
+import {downloadedGraph} from './projectDownload';
+for(const applyFirst of [false,true])test('Save captures one annotation; Apply first: '+applyFirst,async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ const p=addPairs(createProject(),[{x:1,y:2},{x:2,y:4}],'Signal');
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Text.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ const chart=page.getByTestId('chart');
+ await page.keyboard.press('t');
+ await chart.click({position:{x:320,y:220}});
+ const draft=page.locator('.inline-text textarea');
+ await draft.fill('Control peak');
+ if(applyFirst)await page.locator('.inline-text').getByRole('button',{name:'Apply',exact:true}).click();
+ const pending=page.waitForEvent('download');
+ await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const saved=await downloadedGraph(await readFile((await (await pending).path())!));
+ expect(saved.objects.map(o=>o.text.map(part=>part.text).join(''))).toEqual(['Control peak']);
+ await expect(draft).toHaveCount(0);
+ await page.locator('header').getByRole('button',{name:'Undo',exact:true}).click();
+ await expect(page.locator('[data-object]')).toHaveCount(0);
+});
