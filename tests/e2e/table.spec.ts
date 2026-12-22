@@ -348,3 +348,20 @@ test('hiding uncertainty columns prevents paste from targeting an invisible fiel
   const after=await savedProject(page)
   expect(after.datasets[0].points).toEqual(project.datasets[0].points.map((p,i)=>({...p,x:10+i,y:20+i})))
 })
+
+
+test('Ctrl+End and Ctrl+Home keep the same column focused in the virtual table',async({page})=>{
+  await page.setViewportSize({width:900,height:650})
+  await page.goto('/')
+  const project=addPairs(createProject(),Array.from({length:250},(_,i)=>({x:i,y:i+1000})),'Long scan')
+  await page.locator('input[type=file]').setInputFiles({name:'Long scan.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
+  await headerButton(page,'Таблица').click()
+  const panel=dataPanel(page)
+  const first=panel.getByRole('button',{name:'Y 1: 1000',exact:true})
+  await first.press('Control+End')
+  const last=panel.getByRole('button',{name:'Y 250: 1249',exact:true})
+  await expect(last).toBeVisible()
+  await expect(last).toBeFocused()
+  await last.press('Control+Home')
+  await expect(first).toBeFocused()
+})

@@ -98,6 +98,19 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
   const {first,last}=rows
   useEffect(()=>{const node=scroller.current;if(!node)return;const header=node.querySelector('thead');const measure=()=>{setTableHeight(node.clientHeight);setHeaderHeight(header?.getBoundingClientRect().height??rowHeight)};const observer=new ResizeObserver(measure);observer.observe(node);if(header)observer.observe(header);measure();return()=>observer.disconnect()},[])
   const revealRow=(index:number,count=points.length)=>{const node=scroller.current;if(!node)return;node.scrollTop=virtualRows(count,rowHeight,tableHeight,0,headerHeight).scrollForRow(index);setScrollTop(node.scrollTop)}
+  const gridKeys=(event:KeyboardEvent<HTMLDivElement>)=>{
+    const source=event.target as HTMLElement
+    if(!(event.ctrlKey||event.metaKey)||!['Home','End'].includes(event.key)||source.closest('input,textarea')||!points.length)return
+    event.preventDefault();event.stopPropagation()
+    const grid=event.currentTarget,index=event.key==='End'?points.length-1:0
+    const column=source.closest<HTMLTableCellElement>('td,th')?.cellIndex
+    revealRow(index)
+    if(column!==undefined)requestAnimationFrame(()=>{
+      if(document.activeElement!==source&&document.activeElement!==document.body)return
+      const target=grid.querySelector<HTMLTableRowElement>(`tr[aria-rowindex="${index+2}"]`)?.cells[column]?.querySelector<HTMLButtonElement>('button')
+      ;(target??grid).focus({preventScroll:true})
+    })
+  }
   const cancelRow=()=>{setRowDraft(null);setNewSeriesDraft(false);setError('')}
   let draftValid=false
   if(rowDraft)try{parseNumber(rowDraft.x,decimal);parseNumber(rowDraft.y,decimal);draftValid=true}catch{/* Incomplete drafts never enter the document. */}
@@ -288,7 +301,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     {derived ? <p className="muted data-help">{t('table.derivedReadOnly')}</p>:<ContextHelp label={t('table.editHelp')}>{t('table.editHint')}</ContextHelp>}
     {rowDraft&&<div className="data-row-draft" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancelRow()}if(e.key==='Enter'){e.preventDefault();e.stopPropagation();commitRow()}}}>{newSeriesDraft&&<small className="muted">{t('table.draftHint')}</small>}<div className="draft-coordinates"><label className="field">X<input autoFocus aria-label={t('table.newX')} value={rowDraft.x} spellCheck={false} onChange={e=>setRowDraft({...rowDraft,x:e.target.value})}/></label><label className="field">Y<input aria-label={t('table.newY')} value={rowDraft.y} spellCheck={false} onChange={e=>setRowDraft({...rowDraft,y:e.target.value})}/></label></div><div className="row"><button type="button" onClick={cancelRow}>{t('cancel')}</button><button type="button" className="primary" disabled={!draftValid} onClick={commitRow}>{t('table.commitRow')}</button></div></div>}
     {error && <p className="error" role="alert">{error}</p>}
-    <div ref={scroller} className="table-scroll data-grid" tabIndex={0} aria-label={t('table.data')} onScroll={event => setScrollTop(event.currentTarget.scrollTop)} onKeyDown={event=>{if(!(event.ctrlKey||event.metaKey)||!['Home','End'].includes(event.key)||(event.target as HTMLElement).closest('input,textarea'))return;event.preventDefault();event.stopPropagation();revealRow(event.key==='End'?points.length-1:0)}}>
+    <div ref={scroller} className="table-scroll data-grid" tabIndex={0} aria-label={t('table.data')} onScroll={event => setScrollTop(event.currentTarget.scrollTop)} onKeyDown={gridKeys}>
       <table aria-label={t('table.data')} aria-rowcount={points.length + 1} style={{ minWidth:'100%', width:`calc(${errorsVisible?4:2} * (25ch + 12px) + 60px)`, tableLayout:'fixed' }}><thead style={{ position: 'sticky', top: 0, zIndex: 1 }}><tr style={{ height: rowHeight }}><th style={{ width: 66 }}>{t('table.row')}</th><th>X</th><th>Y</th>{errorsVisible&&<><th>ΔX</th><th>ΔY</th></>}</tr></thead><tbody style={{transform:rows.shift?`translateY(${rows.shift}px)`:undefined}}>
         {rows.before > 0 && <tr aria-hidden="true" style={{ height: rows.before }}><td colSpan={errorsVisible?5:3} style={{ padding: 0, border: 0 }} /></tr>}
         {points.slice(first, last).map((point, offset) => {
