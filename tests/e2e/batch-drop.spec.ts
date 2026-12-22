@@ -146,3 +146,19 @@ test('one file with an oversized column title does not block valid separate tabs
  expect(saved.axes.y.label).toBe('Y');
  expect(saved.datasets[0].points.map(({x,y})=>[x,y])).toEqual([[5,6],[7,8]]);
 });
+
+test('overlay keeps axis labels with canonically equivalent Unicode units',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible();
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  data.items.add(new File(['Distance (\u00c5);Voltage (mV)\n1;2\n3;4'],'one.txt'));
+  data.items.add(new File(['Distance (\u212b);Voltage (MV)\n5;6\n7;8'],'two.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','4');
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const graph=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(graph.axes.x.label).toBe('Distance (\u00c5)');
+ expect(graph.axes.y.label).toBe('Y');
+});

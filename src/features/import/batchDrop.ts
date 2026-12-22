@@ -52,7 +52,7 @@ export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'over
     curveNames.add(curveName);
     combined=next;
     const labels=[table.headers[0]||'X',table.headers[1]||'Y'];
-    sharedHeaders=sharedHeaders?.map((label,i)=>label===labels[i]?label:['X','Y'][i])??labels;
+    sharedHeaders=sharedHeaders?.map((label,i)=>label.normalize()===labels[i].normalize()?label:['X','Y'][i])??labels;
    }else graphs.push(finish(next,name,table.headers));
   }catch(e){signal.throwIfAborted();failed.push({name:entry.name,reason:e instanceof Error?e.message:String(e)})}
   // Give the UI a frame between files even when every file is small.
