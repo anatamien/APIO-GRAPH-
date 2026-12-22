@@ -1,0 +1,30 @@
+import {test,expect} from '@playwright/test';
+import {createProject,addPairs,id} from '../../src/domain/model';
+import {writeWorkspace} from '../../src/features/workspace/archive';
+import {workspaceRecoveryPresent} from './helpers';
+
+test('saving a separate graph keeps pending workspace edits recoverable',async({page})=>{
+ const tabs=['First','Chosen'].map((label,i)=>({id:id(),label,project:addPairs(createProject(),[{x:1,y:i+1},{x:2,y:i+4}],label)}));
+ const bytes=Buffer.from(await writeWorkspace({id:id(),activeId:tabs[1].id,tabs}));
+ await page.addInitScript(()=>localStorage.setItem('apio.settings','{"language":"en"}'));
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'Two graphs.aph',mimeType:'application/zip',buffer:bytes});
+ const selected=page.getByRole('tab',{name:'Chosen',exact:true});
+ await expect(selected).toHaveAttribute('aria-selected','true');
+ await selected.press('F2');
+ await page.locator('.tab-rename').fill('Unsaved rename');
+ await page.locator('.tab-rename').press('Enter');
+ const renamed=page.getByRole('tab',{name:'Unsaved rename',exact:true});
+ await expect(renamed).toHaveAttribute('aria-description','Unsaved changes');
+ await page.getByRole('button',{name:'Save options',exact:true}).click();
+ const downloading=page.waitForEvent('download');
+ await page.getByRole('menuitem',{name:'Save current graph separately',exact:true}).click();
+ expect((await downloading).suggestedFilename()).toBe('Unsaved rename.aph');
+ await expect(renamed).toHaveAttribute('aria-description','Unsaved changes');
+ await expect.poll(()=>workspaceRecoveryPresent(page)).toBe(true);
+ page.on('dialog',dialog=>dialog.accept());
+ await page.reload();
+ await page.getByRole('button',{name:'Restore',exact:true}).click();
+ await expect(renamed).toHaveAttribute('aria-selected','true');
+ await expect(page.getByRole('tab')).toHaveCount(2);
+});
