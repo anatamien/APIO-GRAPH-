@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+import {addPairs,createProject,makeObject} from '../../src/domain/model';
+test('keyboard opening an object from its list transfers focus into properties',async({page})=>{
+ await page.setViewportSize({width:520,height:360});
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',largeUI:true})));
+ const p=addPairs(createProject(),[{x:0,y:0},{x:10,y:10}],'Raw');
+ p.objects=[{...makeObject('text',[{mode:'data',x:3,y:4}],'Peak annotation'),name:'Peak'}];
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Objects.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('header').getByRole('button',{name:'Graph properties',exact:true}).press('Enter');
+ await page.getByRole('button',{name:'Graph objects',exact:true}).press('Enter');
+ const open=page.getByRole('button',{name:'Properties: Peak',exact:true});
+ await expect(open).toBeFocused();
+ await page.keyboard.press('Enter');
+ const name=page.locator('.inspector').getByLabel('Name',{exact:true});
+ await expect(name).toBeVisible();
+ await expect(name).toBeFocused();
+ await page.keyboard.type(' 1');
+ await expect(name).toHaveValue('Peak 1');
+});
