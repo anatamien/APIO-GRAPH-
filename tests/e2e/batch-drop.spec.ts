@@ -392,3 +392,40 @@ test('undo and redo of a manual append stay isolated from a partial batch overla
  expect(graph.datasets.map(d=>d.source.displayName)).toEqual(['short.txt','long.txt']);
  expect(graph.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[21,22],[23,24]],[[31,32],[33,34],[35,36]]]);
 });
+
+test('a skipped batch file can be reopened alone with manual column mapping',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ const send=(batch:boolean)=>page.evaluate(two=>{
+  const d=new DataTransfer();
+  if(two)d.items.add(new File(['X;Y\n1;2\n3;4'],'valid.txt'));
+  d.items.add(new File(['Sample;Reading;Time\nA;101;0.5\nB;205;1.5'],'manual-map.csv'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ },batch);
+ await send(true);
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ const report=page.getByRole('dialog');
+ await expect(report).toContainText('Imported files: 1');
+ await expect(report).toContainText('manual-map.csv: Could not read all X/Y rows (line 2, column 1)');
+ await page.keyboard.press('Escape');
+ const chart=page.getByTestId('chart');
+ await expect(chart).toHaveAttribute('data-raw-point-count','2');
+ const panel=page.locator('.import-panel');
+ const selectMapping=async()=>{
+  await send(false);
+  await panel.getByRole('radio',{name:'Add to current graph',exact:true}).check();
+  await panel.getByLabel('X column 1',{exact:true}).selectOption('2');
+  await panel.getByLabel('Y column 1',{exact:true}).selectOption('1');
+  await expect(panel.getByRole('button',{name:'Plot',exact:true})).toBeEnabled();
+ };
+ await selectMapping();
+ await panel.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(chart).toHaveAttribute('data-raw-point-count','2');
+ await selectMapping();
+ await panel.getByRole('button',{name:'Plot',exact:true}).click();
+ await expect(chart).toHaveAttribute('data-raw-point-count','4');
+ await expect(page.getByRole('tab')).toHaveCount(1);
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const graph=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(graph.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[.5,101],[1.5,205]]]);
+ expect(graph.datasets.map(d=>d.source.displayName)).toEqual(['valid.txt','manual-map.csv']);
+});
