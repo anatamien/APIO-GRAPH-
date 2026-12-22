@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {downloadedGraph} from './projectDownload';
-import type {ProjectDocument} from '../../src/domain/model';
+import {addPairs,createProject,type ProjectDocument} from '../../src/domain/model';
 
 async function drop(page:Page,includeInvalid=false){
  await page.evaluate(bad=>{
@@ -246,4 +246,35 @@ test('batch encoding failure tells how to reopen a file and choose its encoding'
  await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','2');
  await send(false);
  await expect(page.getByRole('combobox').filter({has:page.locator('option[value=windows-1251]')})).toHaveValue('windows-1251');
+});
+
+test('batch overlay is a separate project and leaves the existing source graph unchanged',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ const seed=addPairs(createProject(),[{x:2,y:5},{x:7,y:11}],'Existing measurement');
+ seed.axes.x.label='Temperature';
+ seed.axes.y.label='Intensity';
+ await page.locator('input[type=file]').first().setInputFiles({name:'source.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(seed))});
+ await expect(page.getByRole('tab',{name:'source.aph',exact:true})).toBeVisible();
+ const save=async()=>{
+  const pending=page.waitForEvent('download');
+  await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+  return await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ };
+ await page.evaluate(()=>{
+  const d=new DataTransfer();
+  d.items.add(new File(['Time;Voltage\n21;8\n22;9'],'first.txt'));
+  d.items.add(new File(['Time;Voltage\n41;18\n42;19'],'second.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ await expect(page.getByRole('tab')).toHaveCount(2);
+ const overlay=await save();
+ expect(overlay.project.id).not.toBe(seed.project.id);
+ expect(overlay.axes.x.label).toBe('Time');
+ expect(overlay.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[21,8],[22,9]],[[41,18],[42,19]]]);
+ await page.getByRole('tab',{name:'source.aph',exact:true}).click();
+ const original=await save();
+ expect(original.project.id).toBe(seed.project.id);
+ expect(original.axes).toEqual(seed.axes);
+ expect(original.datasets).toEqual(seed.datasets);
 });
