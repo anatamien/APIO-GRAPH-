@@ -79,13 +79,15 @@ export function graphName(tab:GraphTab,unnamed:string):string{
 // Distinguish same-named tabs without renaming a source or changing its saved label.
 export function graphDisplayNames(tabs:GraphTab[],unnamed:string):Map<string,{name:string;suffix:string;display:string}>{
  const names=tabs.map(tab=>graphName(tab,unnamed)), key=(name:string)=>name.toLowerCase();
- const reserved=new Set(names.map(key)),counts=new Map<string,number>();
+ const reserved=new Set(names.map(key)),counts=new Map<string,number>(),nextDuplicate=new Map<string,number>();
  for(const name of names){const k=key(name);counts.set(k,(counts.get(k)??0)+1)}
  return new Map(tabs.map((tab,index)=>{
   const name=names[index];let suffix='';
   if((counts.get(key(name))??0)>1){
-   let number=tab.number;
+   const normalized=key(name);
+   let number=nextDuplicate.get(normalized)??1;
    do{suffix=` (${number++})`}while(reserved.has(key(name+suffix)));
+   nextDuplicate.set(normalized,number);
    reserved.add(key(name+suffix));
   }
   return [tab.id,{name,suffix,display:name+suffix}];
