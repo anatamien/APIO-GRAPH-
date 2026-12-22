@@ -326,3 +326,25 @@ test('switching datasets resets the default paste destination to column X',async
   expect(after.datasets[0].points).toEqual(project.datasets[0].points)
   expect(after.datasets[1].points).toEqual(project.datasets[1].points.map((p,i)=>({...p,x:50+i*10,y:100+i*100})))
 })
+
+
+test('hiding uncertainty columns prevents paste from targeting an invisible field',async({page})=>{
+  await page.goto('/')
+  const project=addPairs(createProject(),[{x:0,y:1},{x:1,y:2}],'With uncertainty')
+  project.schemaVersion='1.3.0'
+  project.datasets[0].uncertainty={x:{mode:'none'},y:{mode:'per-point'}}
+  project.datasets[0].points[0].errorY=.2
+  project.datasets[0].points[1].errorY=.3
+  await page.locator('input[type=file]').setInputFiles({name:'Uncertainty.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
+  await headerButton(page,'Таблица').click()
+  const panel=dataPanel(page)
+  await panel.getByRole('button',{name:'ΔY 1: 0.2',exact:true}).click()
+  await panel.getByRole('checkbox',{name:'Столбцы ΔX / ΔY',exact:true}).uncheck()
+  await panel.getByRole('button',{name:'Вставить диапазон',exact:true}).click()
+  const preview=panel.getByRole('dialog',{name:'Предпросмотр вставки',exact:true})
+  await expect(preview.getByRole('combobox',{name:'Начать со столбца',exact:true})).toHaveValue('x')
+  await preview.getByRole('textbox',{name:'Исходный текст',exact:true}).fill('10\t20\n11\t21')
+  await preview.getByRole('button',{name:'Применить диапазон',exact:true}).click()
+  const after=await savedProject(page)
+  expect(after.datasets[0].points).toEqual(project.datasets[0].points.map((p,i)=>({...p,x:10+i,y:20+i})))
+})
