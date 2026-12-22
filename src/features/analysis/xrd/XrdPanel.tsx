@@ -69,6 +69,13 @@ export function XrdPanel({project:p,t,onChange,onClose,choose,sourceSeriesId,cal
  const previewPoints=useMemo(()=>previewResult?{source:Array.from(previewResult.x,(x,i)=>({x,y:previewResult.observed[i]})),calculated:Array.from(previewResult.x,(x,i)=>({x,y:previewResult.calculated[i]}))}:null,[previewResult]);
  const native=nativeXrdAvailable(),client=useRef(new XrdClient()),version=useRef(0);
  const source=p.datasets.find(d=>d.id===(p.series.find(s=>s.id===sourceId)?.datasetId??sourceId.replace(/^dataset:/,''))),s=params.settings;
+ const lastSupportSource=useRef(source?.id);
+ useEffect(()=>{
+  if(lastSupportSource.current===source?.id)return;
+  lastSupportSource.current=source?.id;
+  setReviewed(false);
+  setIndependent(false);
+ },[source?.id]);
  const validAngleRange=s.min_angle<s.max_angle;
  const sourceRecord=source?rmrslnRecord(p,source.id):undefined;
  const archiveOnly=!!sourceRecord&&sourceRecord.measurementDatasetId!==source?.id;

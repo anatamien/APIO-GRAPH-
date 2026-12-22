@@ -1,3 +1,4 @@
+import {addPairs} from '../../src/domain/model';
 import {test, expect} from '@playwright/test';
 import {xrdFixture,syntheticCif} from '../fixtures/xrd';
 import {installXrdBridge} from '../fixtures/xrdBridge';
@@ -154,4 +155,25 @@ test('editing structural background supports invalidates their earlier review',a
  await expect(text).toHaveValue(/^10\t60\t2/);
  await reviewed.check();
  await expect(reviewed).toBeChecked();
+});
+
+test('manual background supports need review again after changing diffraction scan',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ await page.goto('/');
+ const base=xrdFixture().project;
+ const p=addPairs(base,base.datasets[0].points.map(({x,y})=>({x,y:y+10})),'Second diffraction scan');
+ await page.locator('input[type=file]').setInputFiles({name:'Two-scans.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.getByRole('button',{name:'Mathematics',exact:true}).click();
+ await page.locator('.analysis-operation').selectOption('xrd-fit');
+ const panel=page.locator('.xrd-panel');
+ await panel.getByText('Background',{exact:true}).click();
+ await panel.getByLabel('Automatic supports',{exact:true}).uncheck();
+ const supports=panel.locator('details').filter({has:page.getByLabel('Automatic supports',{exact:true})}).locator('textarea');
+ const reviewed=panel.getByLabel('Supports reviewed',{exact:true});
+ const rows='10\t50\t2\n12\t50\t2\n14\t50\t2\n16\t50\t2';
+ await supports.fill(rows);await reviewed.check();
+ await panel.getByLabel('Source series',{exact:true}).selectOption({label:'Second diffraction scan'});
+ await expect(reviewed).not.toBeChecked();
+ await expect(supports).toHaveValue(rows);
+ await reviewed.check();await expect(reviewed).toBeChecked();
 });
