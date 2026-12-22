@@ -1,3 +1,4 @@
+import {readWorkspace} from '../../src/features/workspace/archive';
 import {test,expect,type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {downloadedGraph} from './projectDownload';
@@ -462,5 +463,47 @@ test('narrow separate-tabs batch keeps same-named XY files and quoted TXT indepe
   expect(graph.datasets[0].source.displayName).toBe(filename);
   expect(graph.datasets[0].points.map(({x,y})=>[x,y])).toEqual(pairs);
   if(label==='reference')expect([graph.axes.x.label,graph.axes.y.label]).toEqual(['2theta','Counts total']);
+ }
+});
+
+for(const destination of ['One graph','Separate tabs'] as const)test('twenty mixed measurement files preserve existing APH and source rows: '+destination,async({page})=>{
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ const seed=addPairs(createProject(),[{x:-1,y:8},{x:9,y:3}],'Existing sample');
+ seed.axes.y.label='Original signal';
+ await page.locator('input[type=file]').first().setInputFiles({name:'kept.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(seed))});
+ await expect(page.getByRole('tab',{name:'kept.aph',exact:true})).toBeVisible();
+ const samples=Array.from({length:20},(_,i)=>({
+  name:'measurement-'+i+'.'+(['txt','csv','tsv','xy'][i%4]),
+  delimiter:[';',',','\t',' '][i%4],
+  comma:i%4===2,
+  points:Array.from({length:2+i%3},(_,j)=>[i+.125*j,-(i*10+j+.25)]),
+ }));
+ await page.evaluate(list=>{
+  const data=new DataTransfer();
+  for(const item of list){
+   const number=(n:number)=>item.comma?String(n).replace('.',','):String(n);
+   const body=['# synthetic run',['X','Y'].join(item.delimiter),...item.points.map(pair=>pair.map(number).join(item.delimiter))].join(item.comma?'\n':'\r\n');
+   data.items.add(new File([body],item.name));
+  }
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ },samples);
+ await page.getByRole('button',{name:destination,exact:true}).click();
+ await expect(page.getByRole('status')).toHaveText('Imported files: 20');
+ await expect(page.getByRole('tab')).toHaveCount(destination==='One graph'?2:21);
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const saved=await readWorkspace(new Uint8Array(await readFile((await (await pending).path())!)));
+ const graphs=saved.manifest.tabs.map(tab=>saved.graph(tab.id));
+ const original=graphs.find(graph=>graph.project.id===seed.project.id)!;
+ expect(original.axes).toEqual(seed.axes);
+ expect(original.datasets).toEqual(seed.datasets);
+ const current=graphs.filter(graph=>graph.project.id!==seed.project.id);
+ expect(current).toHaveLength(destination==='One graph'?1:20);
+ expect(current.flatMap(graph=>graph.datasets.map(d=>d.source.displayName))).toEqual(samples.map(s=>s.name));
+ for(const sample of samples){
+  const graph=current.find(graph=>graph.datasets.some(d=>d.source.displayName===sample.name))!;
+  const dataset=graph.datasets.find(d=>d.source.displayName===sample.name)!;
+  expect(dataset.points.map(p=>[p.x,p.y])).toEqual(sample.points);
+  const sourceRows=graph.extensions.sourceRows as Record<string,Record<string,number>>;
+  expect(dataset.points.map(p=>sourceRows[dataset.id][p.id])).toEqual(sample.points.map((_,i)=>i+3));
  }
 });
