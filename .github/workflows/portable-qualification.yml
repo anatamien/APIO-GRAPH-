@@ -1,0 +1,87 @@
+name: Qualify APIO GRAPH 1.5.4 portable ZIP
+on:
+  push:
+    branches:
+      - release/validate-apio-1.5.4-portable
+permissions:
+  actions: read
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'anatamien/APIO-GRAPH-'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: 63cfd939928c396ddd0f1b4e850d18a37df8dd38
+      INSTALLER_RUN: '51117128402'
+      INSTALLER_ARTIFACT: '17571164665'
+      INSTALLER_ARTIFACT_DIGEST: sha256:818b1483b2cf87a00a5081b7e306bed27aeb03692b6202654b2fd03b2302afc8
+      INSTALLER_SHA256: f879dda94b6fdd69adfb480cec8e5d05639006eb5f7671bc45244834e9d6f8f9
+      PORTABLE_SHA256: 075b7c4a431360ae8355e00035da2b8f020aad4b2a6c2c088057e768c2f08d85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.3'
+      - name: Authenticate and fetch only the previously built installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:INSTALLER_RUN" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $run.head_sha -ne $env:SOURCE_SHA -or $run.conclusion -ne 'success' -or $run.path -ne '.github/workflows/installer.yml') { throw 'Installer workflow provenance mismatch' }
+          $metadata = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:INSTALLER_ARTIFACT" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $metadata.workflow_run.id -ne [long]$env:INSTALLER_RUN -or $metadata.digest -ne $env:INSTALLER_ARTIFACT_DIGEST) { throw 'Installer artifact provenance mismatch' }
+          $download = Join-Path $env:RUNNER_TEMP 'nsis-ci.zip'
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:INSTALLER_ARTIFACT/zip" > $download
+          if ($LASTEXITCODE -ne 0 -or ('sha256:'+(Get-FileHash -LiteralPath $download).Hash.ToLowerInvariant()) -ne $env:INSTALLER_ARTIFACT_DIGEST) { throw 'Installer artifact archive hash mismatch' }
+          $installerName = 'APIO-GRAPH-1.5.4-windows-x64-offline-setup.exe'
+          $az = [IO.Compression.ZipFile]::OpenRead($download)
+          try {
+            $expected = @($installerName,'SHA256SUMS.txt')
+            if ($az.Entries.Count -ne 2 -or @(Compare-Object $expected @($az.Entries.FullName) -CaseSensitive).Count) { throw 'Unexpected installer artifact entry' }
+            foreach ($name in $expected) {
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($az.GetEntry($name), (Join-Path $env:RUNNER_TEMP $name))
+            }
+          } finally { $az.Dispose() }
+          $installer = Join-Path $env:RUNNER_TEMP $installerName
+          $record = (Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt') -Raw).Trim()
+          if ((Get-FileHash -LiteralPath $installer).Hash.ToLowerInvariant() -ne $env:INSTALLER_SHA256 -or $record -ne "$env:INSTALLER_SHA256  $installerName") { throw 'Installer checksum mismatch' }
+          python scripts/test_package_windows_portable.py
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging test failed' }
+          $sevenzip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          if (-not (Test-Path -LiteralPath $sevenzip)) { throw '7-Zip missing from Windows image' }
+          $out = Join-Path $env:RUNNER_TEMP 'portable-qualified'
+          $checksum = python scripts/package-windows-portable.py --source-sha $env:SOURCE_SHA --installer $installer --expected-installer-sha256 $env:INSTALLER_SHA256 --sevenzip $sevenzip --output-dir $out
+          if ($LASTEXITCODE -ne 0) { throw 'Portable ZIP did not pass packaging checks' }
+          Set-Content -LiteralPath (Join-Path $out 'PORTABLE-SHA256SUMS.txt') -Value $checksum -Encoding ascii
+          $portable = Join-Path $out 'APIO-GRAPH-1.5.4-windows-x64-portable.zip'
+          if ((Get-FileHash -LiteralPath $portable).Hash.ToLowerInvariant() -ne $env:PORTABLE_SHA256) { throw 'Portable ZIP differs from reviewed distribution' }
+          $checksum
+      - name: Extract and run exact PE from a Unicode path on disposable Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'portable-qualified'
+          $folder = Join-Path $env:RUNNER_TEMP ('APIO portable ' + [char]0x0422 + [char]0x0435 + [char]0x0441 + [char]0x0442)
+          Expand-Archive -LiteralPath (Join-Path $out 'APIO-GRAPH-1.5.4-windows-x64-portable.zip') -DestinationPath $folder
+          $fixture = Join-Path $env:RUNNER_TEMP 'public-synthetic-example.aph'
+          git show "${env:SOURCE_SHA}:examples/example.aph" > $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Frozen synthetic APH fixture missing' }
+          node scripts/smoke-windows-portable.mjs $folder $fixture scripts/portable-smoke-save-dialog.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Native portable verification failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APIO-GRAPH-1.5.4-windows-x64-portable-qualified
+          path: |
+            ${{ runner.temp }}/portable-qualified/APIO-GRAPH-1.5.4-windows-x64-portable.zip
+            ${{ runner.temp }}/portable-qualified/PORTABLE-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
