@@ -1,7 +1,7 @@
 import {ActionButton} from '../../app/controls';
 import {useParsedTable} from '../import/useParsedTable';
 import '../inspector/UncertaintyEditor';
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {Plus,Copy,Trash2,SlidersHorizontal,ChevronDown} from 'lucide-react'
 import type { ClipboardEvent, KeyboardEvent } from 'react'
 import type { ProjectDocument } from '../../domain/model'
@@ -82,6 +82,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
   const [pasteRow, setPasteRow] = useState(0)
   const [pasteField, setPasteField] = useState<PointField>('x')
   const [skipPasteErrors, setSkipPasteErrors] = useState(false)
+  const pasteRowErrorId=useId()
   const scroller = useRef<HTMLDivElement>(null)
   const pasteOpener = useRef<HTMLElement|null>(null)
   const series=newSeriesDraft?undefined:project.series.find(item=>item.id===seriesId)
@@ -301,12 +302,12 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
       <label className="field">{t('sourceText')}<textarea autoFocus aria-label={t('sourceText')} value={pasteText} rows={4} onKeyDown={event=>{if(event.key==='Escape'&&!event.nativeEvent.isComposing&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey){event.preventDefault();event.stopPropagation();closePaste()}}} onChange={event => { setPasteText(event.target.value); setSkipPasteErrors(false) }} /></label>
       <div className="fields"><label className="field">{t('delimiter')}<select aria-label={t('delimiter')} value={pasteOptions.delimiter} onChange={event => { setPasteOptions(previous => ({ ...previous, delimiter: event.target.value as ParseOptions['delimiter'] })); setSkipPasteErrors(false) }}><option value="auto">{t('auto')}</option><option value="tab">{t('tab')}</option><option value="space">{t('space')}</option><option value=",">,</option><option value=";">;</option></select></label>
         <label className="field">{t('decimal')}<select aria-label={t('decimal')} value={pasteOptions.decimal} onChange={event => { setPasteOptions(previous => ({ ...previous, decimal: event.target.value as ParseOptions['decimal'] })); setSkipPasteErrors(false) }}><option value="auto">{t('auto')}</option><option value=".">.</option><option value=",">,</option></select></label>
-        <label className="field">{t('table.pasteTarget')}<input type="number" min={1} max={points.length + 1} aria-invalid={invalidPasteRow||undefined} value={pasteRow + 1} onChange={event => setPasteRow(Math.max(0, Math.min(points.length, (Number(event.target.value) || 1) - 1)))} /></label>
+        <label className="field">{t('table.pasteTarget')}<input type="number" min={1} max={points.length + 1} aria-invalid={invalidPasteRow||undefined} aria-describedby={invalidPasteRow?pasteRowErrorId:undefined} value={pasteRow + 1} onChange={event => setPasteRow(Math.max(0, Math.min(points.length, (Number(event.target.value) || 1) - 1)))} /></label>
         <label className="field">{t('table.pasteColumn')}<select aria-label={t('table.pasteColumn')} value={pasteField} onChange={event => setPasteField(event.target.value as PointField)}><option value="x">X</option><option value="y">Y</option><option value="errorX">ΔX</option><option value="errorY">ΔY</option></select></label>
-      </div><p className="muted">{t('table.pasteHint')}</p><p aria-live="polite">{t('table.pasteCount')}: {pasteRows.length} · {t('table.pasteAppended')}: {invalidPasteRow?0:Math.max(0, pasteRow + pasteRows.length - points.length)}</p>
+      </div>{invalidPasteRow&&<p id={pasteRowErrorId} className="error" role="alert">{t('table.pasteWholeRow')}</p>}<p className="muted">{t('table.pasteHint')}</p><p aria-live="polite">{t('table.pasteCount')}: {pasteRows.length} · {t('table.pasteAppended')}: {invalidPasteRow?0:Math.max(0, pasteRow + pasteRows.length - points.length)}</p>
       <div className="table-scroll" style={{ maxHeight: 180, overflow: 'auto' }}><table aria-label={t('preview')}><thead><tr><th>{t('row')}</th>{Array.from({length:pasteColumns},(_,index)=>pointFields[pointFields.indexOf(pasteField)+index]).map((field,index)=><th key={index}>{field?fieldName(field):'—'}</th>)}</tr></thead><tbody>{pasted.rows.slice(0, 100).map(row => <tr key={row.line} className={pasteBadLines.has(row.line) ? 'invalid-row' : undefined}><th>{row.line}</th>{row.cells.map((value, index) => <td key={index}>{value}</td>)}</tr>)}</tbody></table></div>
       {pastePending&&<p role="status">{t('import.parsing')}</p>}{pasteParseError&&<p role="alert">{t('import.parseFailure')}</p>}
-      {!pastePending && !!pasteText.trim() && pasteProblem && <p className="error" role="alert">{t(pasteProblem)}</p>}
+      {!invalidPasteRow && !pastePending && !!pasteText.trim() && pasteProblem && <p className="error" role="alert">{t(pasteProblem)}</p>}
       {pasted.diagnostics.length > 0 && <div className="error" role="alert"><p>{t('reported')}: {pasted.diagnostics.length}</p><ul>{pasted.diagnostics.slice(0, 100).map((diagnostic, index) => <li key={index}>{t('row')} {diagnostic.line}, {t('column')} {diagnostic.column}: {t(`diagnostic.${diagnostic.code}`)} <code>{diagnostic.raw}</code></li>)}</ul></div>}
       {pasted.diagnostics.length > 0 && !pasted.ambiguous && <Check label={`${t('table.skipPasteErrors')} (${pasteBadLines.size})`} value={skipPasteErrors} onChange={setSkipPasteErrors}/>}
     </Panel>}
