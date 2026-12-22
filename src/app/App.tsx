@@ -64,6 +64,7 @@ addTranslations({
  batchErrorLine:[' (строка {n})',' (line {n})'],
  batchXY:['Не удалось прочитать все строки X/Y','Could not read all X/Y rows'],
  batchTabLimit:['В проекте может быть не больше 100 вкладок. Выбери один график или освободи вкладки.','A workspace can hold up to 100 tabs. Choose one graph or close some tabs.'],
+ batchUnsupported:['Ни один файл не импортирован. Повтори перенос без неподдерживаемых файлов, таких как {file}.','No files were imported. Try again without unsupported files such as {file}.'],
  batchMixed:['Таблицы и проекты нужно переносить отдельно.','Drop data files and projects separately.'],
 });
 type PanelName='objects'|'series'|'data-results'|'none'|'import'|'table'|'analysis'|'export'|'settings'|'history';
@@ -206,7 +207,12 @@ export function App(){
     for(const entry of files){try{const file=await entry.read();if(file)await actions.current.load(file)}catch(e){setError(entry.name+': '+String(e))}}
     return;
    }
-   if(!files.every(file=>isBatchText(file.name))){setNotice(t('batchMixed'));return}
+   const nonTabular=files.filter(file=>!isBatchText(file.name));
+   if(nonTabular.length){
+    const unsupported=nonTabular.find(file=>!/\.(aph|opj|opju|org)$/i.test(file.name));
+    setNotice(unsupported?t('batchUnsupported').replace('{file}',()=>unsupported.name):t('batchMixed'));
+    return;
+   }
    const mode=await choose(t('batchPrompt').replace('{n}',String(files.length)),[{key:'overlay',text:t('batchOverlay')},{key:'tabs',text:t('batchTabs')},{key:'cancel',text:t('cancel')}]);
    if(mode!=='tabs'&&mode!=='overlay')return;
    const controller=new AbortController();

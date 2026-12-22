@@ -198,3 +198,17 @@ test('partial overlay reports the original line to fix in a skipped file',async(
  expect(g.datasets.map(d=>d.source.displayName)).toEqual(['good.txt']);
  expect(Object.values((g.extensions.sourceRows as Record<string,Record<string,number>>)[g.datasets[0].id]).sort()).toEqual([2,3]);
 });
+
+test('mixed drop with an image identifies it without calling it a project',async({page})=>{
+ await page.setViewportSize({width:520,height:360});
+ await expect(page.locator('.app')).toBeVisible();
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  data.items.add(new File(['X;Y\n1;2\n3;4'],'series.txt'));
+  data.items.add(new File([new Uint8Array([137,80,78,71])],'preview.png',{type:'image/png'}));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await expect(page.getByRole('status')).toHaveText('No files were imported. Try again without unsupported files such as preview.png.');
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(page.getByRole('tab',{name:'series',exact:true})).toHaveCount(0);
+});
