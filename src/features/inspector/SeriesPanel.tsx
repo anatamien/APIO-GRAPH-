@@ -17,6 +17,23 @@ addTranslations({graphProperties:['Свойства графика','Graph prope
 addTranslations({seriesLineStyle:['Тип линии','Line style']});
 addTranslations({uiSourceDetails:['Сведения об источнике','Source details']});
 addTranslations({chooseSeries:['Выберите серию','Choose a series'],seriesUnavailable:['Результат недоступен:','Result unavailable:'],seriesOutdated:['нужен перерасчёт','recalculation required'],seriesInvalid:['ошибка расчёта','calculation error'],seriesColorHint:['Контур в цвет линии меняется вместе с ней. Другой цвет контура сохраняется.','Matching marker outlines follow the line color. Custom outlines stay unchanged.']});
+function seriesChoices(series:Series[],t:T):[string,string][]{
+ const counts=new Map<string,number>();
+ const next=new Map<string,number>();
+ const used=new Set<string>();
+ const display=(s:Series,name:string)=>s.visible?name:name+' \u00b7 '+t('hiddenSeries');
+ for(const s of series){
+  counts.set(s.name,(counts.get(s.name)??0)+1);
+  used.add(display(s,s.name));
+ }
+ return series.map(s=>{
+  if(counts.get(s.name)===1)return [s.id,display(s,s.name)];
+  let index=next.get(s.name)??1,label:string;
+  do{label=display(s,s.name+' ('+(index++)+')')}while(used.has(label));
+  next.set(s.name,index);used.add(label);
+  return [s.id,label];
+ });
+}
 export function SeriesPanel({project:p,t,onSelect,onClose,onChange,selectedId,onObjects,onDataResults,onHistogram}:{project:ProjectDocument;t:T;onSelect:(id:string)=>void;onClose:()=>void;onChange:(label:string,fn:(p:ProjectDocument)=>ProjectDocument)=>void;selectedId?:string;onObjects?:()=>void;onDataResults?:()=>void;onHistogram?:(source:string,calculationId?:string)=>void}){
  const s=p.series.find(s=>s.id===selectedId);
  useEffect(()=>{if(selectedId===undefined&&p.series[0])onSelect(p.series[0].id)},[selectedId,p.series,onSelect]);
@@ -26,7 +43,7 @@ export function SeriesPanel({project:p,t,onSelect,onClose,onChange,selectedId,on
  return <Panel keepDockOnCollapse title={t('graphProperties')} className="inspector graph-properties" t={t} onClose={onClose}>
   {onDataResults&&<button className="object-list-button" onClick={onDataResults}>{t('data.results')}</button>}
   {onObjects&&<button className="object-list-button" aria-label={t('graphObjects')} onClick={onObjects} title={t('graphObjects')}><Shapes size={17}/>{t('graphObjects')} ({p.objects.length})</button>}
-  {p.series.length>0&&<Select label={t('currentSeries')} value={s?.id??''} items={[...(!s?[["",t('chooseSeries')] as [string,string]]:[]),...p.series.map(s=>[s.id,s.name+(s.visible?'':` · ${t('hiddenSeries')}`)] as [string,string])]} onChange={onSelect}/>}
+  {p.series.length>0&&<Select label={t('currentSeries')} value={s?.id??''} items={[...(!s?[["",t('chooseSeries')] as [string,string]]:[]),...seriesChoices(p.series,t)]} onChange={onSelect}/>}
   <ScientificStyleEditor project={p} series={s} onChange={onChange} t={t}/>
   {s?<>
    <details className="source-metadata"><summary>{t('uiSourceDetails')}</summary><small title={s.id}>ID · {s.id}</small></details>

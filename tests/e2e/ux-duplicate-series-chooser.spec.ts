@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+import {addPairs,createProject} from '../../src/domain/model';
+test('same-named measurements have distinguishable series choices',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en',theme:'dark',density:'standard'})));
+ const a=addPairs(createProject(),[{x:1,y:2},{x:2,y:3}],'Repeat');
+ const p=addPairs(a,[{x:1,y:6},{x:2,y:7}],'Repeat');
+ p.series.forEach(s=>s.name='Repeat');
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Duplicates.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('header').getByRole('button',{name:'Graph properties',exact:true}).click();
+ const chooser=page.getByLabel('Current series',{exact:true});
+ await expect(chooser.locator('option')).toHaveText(['Repeat (1)','Repeat (2)']);
+ await chooser.selectOption({label:'Repeat (2)'});
+ const visible=page.locator('.graph-properties').getByLabel('Visible',{exact:true});
+ await visible.uncheck();
+ await expect(page.locator('[data-series="'+p.series[0].id+'"]')).toHaveCount(1);
+ await expect(page.locator('[data-series="'+p.series[1].id+'"]')).toHaveCount(0);
+ await expect(chooser.locator('option').nth(1)).toContainText('Repeat (2)');
+ await expect(page.locator('.graph-properties').getByLabel('Name',{exact:true})).toHaveValue('Repeat');
+});
