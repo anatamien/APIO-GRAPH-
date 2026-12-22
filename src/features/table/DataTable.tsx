@@ -305,7 +305,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
       </div><p className="muted">{t('table.pasteHint')}</p><p aria-live="polite">{t('table.pasteCount')}: {pasteRows.length} · {t('table.pasteAppended')}: {Math.max(0, pasteRow + pasteRows.length - points.length)}</p>
       <div className="table-scroll" style={{ maxHeight: 180, overflow: 'auto' }}><table aria-label={t('preview')}><thead><tr><th>{t('row')}</th>{Array.from({length:pasteColumns},(_,index)=>pointFields[pointFields.indexOf(pasteField)+index]).map((field,index)=><th key={index}>{field?fieldName(field):'—'}</th>)}</tr></thead><tbody>{pasted.rows.slice(0, 100).map(row => <tr key={row.line} className={pasteBadLines.has(row.line) ? 'invalid-row' : undefined}><th>{row.line}</th>{row.cells.map((value, index) => <td key={index}>{value}</td>)}</tr>)}</tbody></table></div>
       {pastePending&&<p role="status">{t('import.parsing')}</p>}{pasteParseError&&<p role="alert">{t('import.parseFailure')}</p>}
-      {pasteProblem && <p className="error" role="alert">{t(pasteProblem)}</p>}
+      {!pastePending && !!pasteText.trim() && pasteProblem && <p className="error" role="alert">{t(pasteProblem)}</p>}
       {pasted.diagnostics.length > 0 && <div className="error" role="alert"><p>{t('reported')}: {pasted.diagnostics.length}</p><ul>{pasted.diagnostics.slice(0, 100).map((diagnostic, index) => <li key={index}>{t('row')} {diagnostic.line}, {t('column')} {diagnostic.column}: {t(`diagnostic.${diagnostic.code}`)} <code>{diagnostic.raw}</code></li>)}</ul></div>}
       {pasted.diagnostics.length > 0 && !pasted.ambiguous && <Check label={`${t('table.skipPasteErrors')} (${pasteBadLines.size})`} value={skipPasteErrors} onChange={setSkipPasteErrors}/>}
     </Panel>}
