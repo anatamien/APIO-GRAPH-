@@ -127,14 +127,20 @@ export async function saveProject(text: string|Uint8Array, path?: string | null,
   return download(bytes, name, 'application/vnd.apio-graph+json');
 }
 
-export async function saveImage(bytes: Uint8Array, extension: string,signal?:AbortSignal): Promise<string | null> {
+function imageBasename(title: string): string {
+  const safe = Array.from(title.trim()).slice(0,100).map(c=>c.charCodeAt(0)<32||'<>:"/\\|?*'.includes(c)?'_':c).join('').replace(/[. ]+$/,'');
+  if (!safe || /^untitled$/i.test(safe)) return 'chart';
+  return /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])\s*(?:\.|$)/i.test(safe)?'_'+safe:safe;
+}
+
+export async function saveImage(bytes: Uint8Array, extension: string,signal?:AbortSignal,title=''): Promise<string | null> {
   extension = extension.replace(/^\./, '').toLowerCase();
   const mime: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', tif: 'image/tiff', tiff: 'image/tiff' };
   if (!mime[extension]) throw new Error('EXPORT_UNSUPPORTED_FORMAT');
   if (bytes.byteLength > MAX_FILE_BYTES) throw new Error('FILE_TOO_LARGE');
   signal?.throwIfAborted();
   if (isDesktop()) return writeNative('save_image',bytes,{'x-apio-extension':extension},signal);
-  return download(bytes, `chart.${extension}`, mime[extension]);
+  return download(bytes, `${imageBasename(title)}.${extension}`, mime[extension]);
 }
 
 export async function saveDataTable(bytes:Uint8Array,extension:'csv'|'tsv'):Promise<string|null>{
