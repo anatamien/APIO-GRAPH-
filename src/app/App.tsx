@@ -62,6 +62,7 @@ addTranslations({
  batchNone:['Ни один файл не импортирован.','No files were imported.'],
  batchSkipped:['Не импортированы (можно открыть по одному):','Not imported (you can open these individually):'],
  batchErrorLine:[' (строка {n})',' (line {n})'],
+ 'import.batchEncoding':['Не удалось определить кодировку текста. Открой этот файл отдельно, чтобы выбрать кодировку.','Text encoding could not be detected. Open this file separately to choose its encoding.'],
  'import.batchNoRows':['Нет строк с данными','No data rows found'],
  batchXY:['Не удалось прочитать все строки X/Y','Could not read all X/Y rows'],
  batchTabLimit:['В проекте может быть не больше 100 вкладок. Выбери один график или освободи вкладки.','A workspace can hold up to 100 tabs. Choose one graph or close some tabs.'],

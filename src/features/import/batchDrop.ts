@@ -33,7 +33,12 @@ export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'over
   try{
    const file=await entry.read();
    if(!file)throw new Error('import.parseFailure');
-   const table=await parse(decodeText(file.bytes),signal);
+   let text:string;
+   try{text=decodeText(file.bytes)}catch(e){
+    if(e instanceof Error&&e.message==='invalid_encoding')throw new Error('import.batchEncoding');
+    throw e;
+   }
+   const table=await parse(text,signal);
    if(table.ambiguous)throw new Error('import.ambiguous');
    if(!table.rows.length&&!table.diagnostics.length)throw new Error('import.batchNoRows');
    if(!table.rows.length||table.rows.length>1_000_000)throw new Error('batchXY');

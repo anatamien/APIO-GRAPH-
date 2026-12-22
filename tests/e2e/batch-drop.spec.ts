@@ -228,3 +228,22 @@ test('batch reports a comment-only measurement as having no data rows',async({pa
  await page.keyboard.press('Escape');
  await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','2');
 });
+
+test('batch encoding failure tells how to reopen a file and choose its encoding',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ const send=async(batch:boolean)=>page.evaluate(two=>{
+  const files=new DataTransfer();
+  files.items.add(new File([new Uint8Array([0xd2,59,89,10,49,59,50,10,51,59,52])],'legacy.txt'));
+  if(two)files.items.add(new File(['X;Y\n5;6\n7;8'],'valid.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:files,bubbles:true,cancelable:true}));
+ },batch);
+ await send(true);
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ const report=page.getByRole('dialog');
+ await expect(report).toContainText('Imported files: 1');
+ await expect(report).toContainText('legacy.txt: Text encoding could not be detected. Open this file separately to choose its encoding.');
+ await page.keyboard.press('Escape');
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','2');
+ await send(false);
+ await expect(page.getByRole('combobox').filter({has:page.locator('option[value=windows-1251]')})).toHaveValue('windows-1251');
+});
