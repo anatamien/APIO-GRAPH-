@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.3 - 2026-12-22
+
+### English
+
+- Drop multiple TXT, CSV, TSV or XY files at once, then overlay the curves or open each file in its own tab. Bad files are reported with a source line when available, without losing the good ones.
+- Tell same-named curves apart. Changing axis appearance no longer resets the zoom, and saving an individual graph from a workspace preserves its original file association.
+- Export SVG at the requested physical size in millimeters. Image filenames follow the graph title, and JPEG correctly indicates that it has no transparent background.
+- See where pasted values will land, including uncertainty columns. Keyboard focus stays in the right place when switching tabs, editing the table, or working with graph objects and results.
+
+Numerical methods and the APH format are unchanged.
+
+### Русский
+
+- Перетащите сразу несколько TXT, CSV, TSV или XY: кривые можно наложить на один график или открыть каждую в отдельной вкладке. Если один файл не читается, отчет покажет его имя и, когда известно, номер строки. Остальные данные сохранятся.
+- Одноименные кривые теперь различимы. Настройка осей не сбрасывает зум, а отдельное сохранение графика из проекта не меняет его привязку к исходному файлу.
+- SVG сохраняется в заданном размере в миллиметрах. Картинки получают имя графика, а режим JPEG предупреждает об отсутствии прозрачного фона.
+- Предпросмотр вставки показывает, в какие столбцы попадут значения, в том числе погрешности. Клавиатурный фокус сохраняется при переключении вкладок, правке таблицы, работе с объектами и результатами.
+
+Методы расчета и формат APH не изменились.
+
 ## 1.5.2 - 2026-12-22
 
 ### English
