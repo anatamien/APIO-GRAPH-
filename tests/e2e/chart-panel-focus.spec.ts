@@ -33,9 +33,13 @@ for(const [width,height] of [[900,650],[520,360]])test(`toolbar panel keyboard f
  await page.screenshot({path:info.outputPath('export-save-focused.png')});
  const again=page.waitForEvent('download');
  await exp.getByRole('button',{name:'Save image',exact:true}).press('Enter');
- await exp.getByLabel('Format',{exact:true}).focus();
- await again;
- await expect(exp.getByLabel('Format',{exact:true})).toBeFocused();
+ // Export settings are intentionally disabled while rendering. Use a
+ // reachable panel control to check that completion never steals focus.
+ const close=exp.getByRole('button',{name:'Close',exact:true});
+ await close.focus();
+ const repeated=await again;
+ await expect(close).toBeFocused();
+ expect((await readFile((await repeated.path())!)).subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
  await exporter.press('Enter');
  await expect(exp.getByLabel('Format',{exact:true})).toBeFocused();
  await exp.getByRole('button',{name:'Close',exact:true}).press('Enter');
