@@ -429,3 +429,38 @@ test('a skipped batch file can be reopened alone with manual column mapping',asy
  expect(graph.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[.5,101],[1.5,205]]]);
  expect(graph.datasets.map(d=>d.source.displayName)).toEqual(['valid.txt','manual-map.csv']);
 });
+
+test('narrow separate-tabs batch keeps same-named XY files and quoted TXT independent',async({page})=>{
+ await page.setViewportSize({width:520,height:360});
+ await expect(page.locator('.app')).toBeVisible({timeout:15000});
+ await page.evaluate(()=>{
+  const d=new DataTransfer();
+  d.items.add(new File(['5.0000\t12\r\n5.0200\t13\r\n'],'scan.xy'));
+  d.items.add(new File(['7.5000 21\n7.5200 22\n7.5400 23\n'],'scan.xy'));
+  d.items.add(new File(['X;Y\n10;11\n12;bad'],'broken.txt'));
+  d.items.add(new File(['"2theta";"Counts total"\r\n21.5;104\r\n21.52;111\r\n'],'reference.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'Separate tabs',exact:true}).click();
+ const report=page.getByRole('dialog');
+ await expect(report).toContainText('Imported files: 3');
+ await expect(report).toContainText('broken.txt: Could not read all X/Y rows');
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('tab')).toHaveCount(3);
+ await expect(page.getByRole('tab',{name:'reference',exact:true})).toHaveAttribute('aria-selected','true');
+ for(const [label,filename,pairs] of [
+  ['scan (1)','scan.xy',[[5,12],[5.02,13]]],
+  ['scan (2)','scan.xy',[[7.5,21],[7.52,22],[7.54,23]]],
+  ['reference','reference.txt',[[21.5,104],[21.52,111]]],
+ ] as const){
+  const tab=page.getByRole('tab',{name:label,exact:true});
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected','true');
+  const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+  const graph=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+  expect(graph.datasets).toHaveLength(1);
+  expect(graph.datasets[0].source.displayName).toBe(filename);
+  expect(graph.datasets[0].points.map(({x,y})=>[x,y])).toEqual(pairs);
+  if(label==='reference')expect([graph.axes.x.label,graph.axes.y.label]).toEqual(['2theta','Counts total']);
+ }
+});
