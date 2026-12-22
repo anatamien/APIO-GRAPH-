@@ -1,0 +1,40 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {addPairs,createProject} from '../../src/domain/model';
+import {autoRange} from '../../src/domain/geometry';
+import {downloadedGraph} from './projectDownload';
+
+test('manual range starts with the visible zoom and auto recovers mixed-sign data extent',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ const p=addPairs(createProject(),[{x:-10,y:1},{x:0,y:4},{x:10,y:3}],'Signal');
+ p.axes.x.min=-11;p.axes.x.max=11;
+ p.viewport={xMin:-2,xMax:4,yMin:0,yMax:5};
+ p.series[0].style.stroke='#C13B20';
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Mixed sign.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('[data-axis-label=x]').click();
+ const inspector=page.locator('.inspector');
+ const range=inspector.getByRole('radiogroup',{name:'Range',exact:true});
+ const download=async()=>{
+  const pending=page.waitForEvent('download');
+  await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+  return downloadedGraph(await readFile((await(await pending).path())!));
+ };
+ await expect(inspector.getByLabel('Current automatic range')).toHaveText(/^-2 . 4$/);
+ await range.getByRole('radio',{name:'Manual'}).click();
+ const min=inspector.getByLabel('Minimum',{exact:true}),max=inspector.getByLabel('Maximum',{exact:true});
+ await expect(min).toHaveValue('-2');
+ await expect(max).toHaveValue('4');
+ await min.fill('5');
+ await min.press('Enter');
+ await expect(inspector.getByRole('alert')).toContainText('Minimum must be less than maximum');
+ const manual=await download();
+ expect(manual.viewport).toEqual(p.viewport);
+ expect(manual.axes.x).toMatchObject({mode:'manual',min:-2,max:4});
+ await range.getByRole('radio',{name:'Auto',exact:true}).click();
+ await expect(inspector.getByRole('alert')).toHaveCount(0);
+ const got=await download(),a=autoRange(p);
+ expect(got.viewport).toEqual({...p.viewport,xMin:a.xMin,xMax:a.xMax});
+ expect(got.datasets).toEqual(p.datasets);
+ expect(got.series).toEqual(p.series);
+});

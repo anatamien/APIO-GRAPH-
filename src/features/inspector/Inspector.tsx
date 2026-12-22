@@ -24,7 +24,7 @@ export function Inspector({project:p,selection,onChange,t,onClose,onKeyboardDele
  const objectText=o?.text.length?o.text:[{text:'',baseline:'normal' as const,bold:false,italic:false}];
  const setAxis=(patch:Partial<Axis>)=>{
   const minKey=axis==='x'?'xMin':'yMin',maxKey=axis==='x'?'xMax':'yMax';
-  const range=patch.mode==='auto'?autoRange(p):null;
+  const range=patch.mode==='auto'?autoRange(p):patch.mode==='manual'&&p.axes[axis].mode==='auto'&&patch.min===undefined&&patch.max===undefined?p.viewport:null;
   const next={...p.axes[axis],...patch,...(range?{min:range[minKey],max:range[maxKey]}:{})};
   if(!(next.min<next.max&&next.tickStep>0)){setError(t('invalidRange'));return}
   const changesRange=patch.mode!==undefined||patch.min!==undefined||patch.max!==undefined;
