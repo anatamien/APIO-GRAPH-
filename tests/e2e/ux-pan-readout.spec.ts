@@ -1,0 +1,22 @@
+import {test,expect} from '@playwright/test';
+import {addPairs,createProject} from '../../src/domain/model';
+test('switching to Pan clears the previous point readout without mouse movement',async({page})=>{
+ const p=addPairs(createProject(),[{x:2,y:2},{x:7,y:6}],'Raw');
+ p.series[0].mode='line-points';p.series[0].style.markerVisible=true;
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Pan tool.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ const chart=page.getByTestId('chart');
+ const point=chart.locator('[data-point="'+p.datasets[0].points[0].id+'"]');
+ await point.hover();
+ const readout=page.getByRole('tooltip');
+ await expect(readout).toContainText('X 2');
+ await page.keyboard.press('h');
+ await expect(page.locator('.chart-host')).toHaveClass(/tool-pan/);
+ await expect(readout).toHaveCount(0);
+ await page.keyboard.press('v');
+ await expect(page.locator('.chart-host')).toHaveClass(/tool-select/);
+ await expect(readout).toHaveCount(0);
+ const box=(await point.boundingBox())!;
+ await page.mouse.move(box.x+box.width/2+1,box.y+box.height/2);
+ await expect(readout).toContainText('X 2');
+});
