@@ -39,7 +39,7 @@ export function ExportPanel({project:p,t,onClose,onMessage,notice}:{project:Proj
   <Select label={t('units')} value={units} items={['px','mm'].map(v=>[v,t(v)])} onChange={units=>setSize(s=>setExportUnits(s,units as 'px'|'mm'))}/>
   <div className="row"><NumberField label={t('width')} value={width} precision={units==='px'?0:3} step={units==='px'?1:0.1} min={units==='px'?1:0.001} max={units==='px'?30000:30000*25.4/dpi} onChange={value=>setSize(s=>editExportSide(s,'width',value))}/><NumberField label={t('height')} value={height} precision={units==='px'?0:3} step={units==='px'?1:0.1} min={units==='px'?1:0.001} max={units==='px'?30000:30000*25.4/dpi} onChange={value=>setSize(s=>editExportSide(s,'height',value))}/></div>
   <Check label={t('lockAspect')} value={aspectLocked} onChange={locked=>setSize(s=>lockExportAspect(s,locked))}/>
-  <Select label={t('dpi')} value={String(dpi)} items={['96','150','300','600'].map(v=>[v,v])} onChange={v=>setSize(s=>setExportDpi(s,Number(v)))}/>
+  <Select label={t('dpi')} value={String(dpi)} items={[...new Set([96,150,300,600,dpi])].sort((a,b)=>a-b).map(v=>[String(v),String(v)])} onChange={v=>setSize(s=>setExportDpi(s,Number(v)))}/>
   <p className="muted">{t('memory')}: {(w*h*4/1024/1024).toFixed(1)}</p>
   </ParameterGroup><ParameterGroup title={t('uiExportAppearance')}>
   <Check label={t('transparent')} value={transparent} onChange={setTransparent}/>
