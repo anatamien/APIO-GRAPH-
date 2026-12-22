@@ -89,8 +89,14 @@ test('1.1 changing selection/collapse does not render scientific traces; changin
  const p=fixture();await load(page,p);await openTree(page);
  const probe=()=>page.evaluate(()=>(window as unknown as {traceRenders:Record<string,number>}).traceRenders);const before=await probe();expect(before[p.series[0].id]).toBeGreaterThan(0);
  await (await node(page,p,`dataset:${p.datasets[2].id}`)).click();await page.locator('.result-tree-tools').getByRole('button',{name:'Свернуть все',exact:true}).click();await page.locator('.result-tree-tools').getByRole('button',{name:'Развернуть все',exact:true}).click();expect(await probe()).toEqual(before);
- await page.locator('.result-panel-navigation').getByRole('button',{name:'Свойства',exact:true}).click();await page.locator('.color-picker').first().locator('input[type=color]').fill('#00838F');
- const after=await probe();for(const s of p.series)expect(after[s.id]-before[s.id]).toBe(s.id===p.series[2].id?1:0);
+ await page.locator('.result-panel-navigation').getByRole('button',{name:'Свойства',exact:true}).click();const color=page.locator('.color-picker').first().locator('input[type=color]');
+ await expect(color).toBeVisible();
+ const chart=page.getByTestId('chart');
+ await expect.poll(async()=>Number((await chart.getAttribute('viewBox'))!.split(' ')[2])).toBe((await chart.boundingBox())!.width);
+ const beforeColor=await probe();
+ await color.fill('#00838F');
+ const after=await probe();for(const s of p.series)expect(after[s.id]-beforeColor[s.id]).toBe(s.id===p.series[2].id?1:0);
+ const project=await save(page);for(const s of p.series)expect(project.series.find(t=>t.id===s.id)?.style.stroke).toBe(s.id===p.series[2].id?'#00838F':s.style.stroke);
 });
 test('1.1 a dataset without a visible curve still has its table and can be a calculation source',async({page})=>{
  const p=fixture();p.series=p.series.slice(1);await load(page,p);await openTree(page);let actions=await menu(page,p,`dataset:${p.datasets[0].id}`);await actions.getByRole('menuitem',{name:'Открыть таблицу',exact:true}).click();await expect(page.getByLabel('Серия / набор данных',{exact:true})).toHaveValue(`dataset:${p.datasets[0].id}`);await expect(page.getByRole('button',{name:'Y 5: 19',exact:true})).toBeVisible();
