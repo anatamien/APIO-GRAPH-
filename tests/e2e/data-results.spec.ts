@@ -208,3 +208,21 @@ test('result rename explains a whitespace-only draft before you apply it',async(
  await field.press('Enter');
  expect((await save(page)).calculations[4].parameters.resultName).toBe('Named area');
 });
+
+test('cancelling result deletion returns focus without changing the calculation',async({page})=>{
+ const p=fixture();await load(page,p);await openTree(page);
+ const actions=await menu(page,p,`calculation:${p.calculations[4].id}`);
+ const remove=actions.getByRole('menuitem',{name:/^Delete$|^\u0423\u0434\u0430\u043b\u0438\u0442\u044c$/});
+ await remove.press('Enter');
+ const dialog=page.getByRole('alertdialog'),cancel=dialog.getByRole('button',{name:/^Cancel$|^\u041e\u0442\u043c\u0435\u043d\u0430$/});
+ await expect(cancel).toBeFocused();await cancel.press('Escape');
+ await expect(dialog).toHaveCount(0);await expect(remove).toBeFocused();
+ await remove.press('Enter');await cancel.click();
+ await expect(dialog).toHaveCount(0);await expect(remove).toBeFocused();
+ await remove.press('Escape');
+ const tree=page.getByRole('tree');
+ await expect(tree).toBeFocused();
+ await tree.press('Delete');await expect(cancel).toBeFocused();
+ await cancel.press('Escape');await expect(tree).toBeFocused();
+ expect((await save(page)).calculations).toEqual(p.calculations);
+});
