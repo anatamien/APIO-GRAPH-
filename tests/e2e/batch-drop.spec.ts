@@ -89,3 +89,20 @@ test('overlay labels only axes shared by all imported files',async({page})=>{
  expect(saved.axes.y.label).toBe('Signal');
  expect(saved.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[5,6],[7,8]]]);
 });
+
+test('overlay distinguishes two dropped files with the same filename',async({page},info)=>{
+ await page.evaluate(()=>{
+  const data=new DataTransfer();
+  data.items.add(new File(['X;Y\n1;2\n3;4'],'scan.txt'));
+  data.items.add(new File(['X;Y\n5;6\n7;8'],'scan.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','4');
+ await page.screenshot({path:info.outputPath('duplicate-curves.png')});
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const saved=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(saved.datasets.map(d=>d.name)).toEqual(['scan','scan (2)']);
+ expect(saved.datasets.map(d=>d.source.displayName)).toEqual(['scan.txt','scan.txt']);
+ expect(saved.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[5,6],[7,8]]]);
+});

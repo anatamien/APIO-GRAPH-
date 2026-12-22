@@ -24,6 +24,8 @@ async function parse(text:string,signal:AbortSignal):Promise<ParsedTable>{
 export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'overlay'|'tabs',title:string,signal:AbortSignal){
  const graphs:ProjectDocument[]=[],failed:{name:string;reason:string}[]=[];
  let combined=createProject();
+ const curveNames=new Set<string>();
+ const nextSuffix=new Map<string,number>();
  let sharedHeaders:string[]|undefined;
  for(const entry of files){
   signal.throwIfAborted();
@@ -35,12 +37,19 @@ export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'over
    if(!table.rows.length||table.rows.length>1_000_000||table.diagnostics.some(d=>d.code==='column_count'||d.code.includes('quote'))||table.rows.some(r=>r.values[0]==null||r.values[1]==null))throw new Error('batchXY');
    const name=file.name.replace(/\.[^.]+$/,'')||file.name;
    const source=mode==='overlay'?combined:createProject();
-   let next=addPairs(source,table.rows.map(r=>({x:r.values[0]!,y:r.values[1]!})),name,{kind:'import',displayName:file.name});
+   let curveName=name;
+   if(mode==='overlay'&&curveNames.has(name)){
+    let suffix=nextSuffix.get(name)??2;
+    do{curveName=name+' ('+suffix++ +')'}while(curveNames.has(curveName));
+    nextSuffix.set(name,suffix);
+   }
+   let next=addPairs(source,table.rows.map(r=>({x:r.values[0]!,y:r.values[1]!})),curveName,{kind:'import',displayName:file.name});
    const dataset=next.datasets.at(-1)!;
    next={...next,extensions:{...next.extensions,sourceRows:{...(next.extensions.sourceRows as Record<string,unknown>|undefined),[dataset.id]:Object.fromEntries(dataset.points.map((point,i)=>[point.id,table.rows[i].line]))}}};
    if(mode==='overlay'){
     const series=next.series.at(-1)!;
     series.style={...series.style,stroke:palette[series.order%palette.length],dash:(['solid','dash','dot','dash-dot'] as const)[Math.floor(series.order/palette.length)%4]};
+    curveNames.add(curveName);
     combined=next;
     const labels=[table.headers[0]||'X',table.headers[1]||'Y'];
     sharedHeaders=sharedHeaders?.map((label,i)=>label===labels[i]?label:['X','Y'][i])??labels;
