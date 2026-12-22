@@ -44,6 +44,13 @@ export function DocumentTabs({tabs,activeId,t,onSelect,onClose,onNew,onRename}:{
 
   {open&&<div className="tabs-dismiss" onPointerDown={closeMenu}><section role="dialog" aria-label={t('allGraphs')} className="all-graphs-menu glass-menu" onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMenu();return}
+   if(e.key==='Tab'){
+    const focusables=[...e.currentTarget.querySelectorAll<HTMLElement>('input,[role=option]')];
+    const first=focusables[0],last=focusables.at(-1);
+    const wrap=e.shiftKey&&e.target===first?last:!e.shiftKey&&e.target===last?first:undefined;
+    if(wrap){e.preventDefault();e.stopPropagation();wrap.focus()}
+    return;
+   }
    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();const items=[...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]')],at=items.indexOf(document.activeElement as HTMLButtonElement);if(!items.length)return;const next=at<0?(e.key==='ArrowDown'?0:items.length-1):(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next].focus()}
    if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&!e.nativeEvent.isComposing){
     const value=query.trim().toLocaleLowerCase();
