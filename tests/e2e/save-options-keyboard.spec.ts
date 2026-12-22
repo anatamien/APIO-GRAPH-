@@ -1,0 +1,36 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {createProject,addPairs,id} from '../../src/domain/model';
+import {writeWorkspace} from '../../src/features/workspace/archive';
+import {downloadedGraph} from './projectDownload';
+
+test('Save options keyboard navigation exports only the active graph',async({page})=>{
+ const tabs=['First','Chosen'].map((label,i)=>({id:id(),label,project:addPairs(createProject(),[{x:1,y:i+1},{x:2,y:i+4}],label)}));
+ const bytes=Buffer.from(await writeWorkspace({id:id(),activeId:tabs[1].id,tabs}));
+ await page.addInitScript(()=>localStorage.setItem('apio.settings','{"language":"en"}'));
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'Two graphs.aph',mimeType:'application/zip',buffer:bytes});
+ await expect(page.getByRole('tab',{name:'Chosen',exact:true})).toHaveAttribute('aria-selected','true');
+ const options=page.getByRole('button',{name:'Save options',exact:true});
+ await options.focus();
+ await page.keyboard.press('Enter');
+ const menu=page.getByRole('menu',{name:'Save options',exact:true});
+ const first=menu.getByRole('menuitem').first(),separate=menu.getByRole('menuitem',{name:'Save current graph separately',exact:true});
+ await expect(first).toBeFocused();
+ await page.keyboard.press('ArrowDown');
+ await expect(separate).toBeFocused();
+ await page.keyboard.press('ArrowDown');
+ await expect(first).toBeFocused();
+ await page.keyboard.press('End');
+ await expect(separate).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(options).toBeFocused();
+ await page.keyboard.press('Enter');
+ await page.keyboard.press('ArrowDown');
+ const downloading=page.waitForEvent('download');
+ await page.keyboard.press('Enter');
+ const file=await downloading;
+ const saved=await downloadedGraph(await readFile((await file.path())!));
+ expect(saved.datasets).toEqual(tabs[1].project.datasets);
+ await expect(page.getByRole('tab')).toHaveCount(2);
+});
