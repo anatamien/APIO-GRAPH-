@@ -61,6 +61,7 @@ addTranslations({
  batchReading:['Читаем файлы','Reading files'],batchDone:['Импортировано файлов: {n}','Imported files: {n}'],
  batchNone:['Ни один файл не импортирован.','No files were imported.'],
  batchSkipped:['Не импортированы (можно открыть по одному):','Not imported (you can open these individually):'],
+ batchErrorCell:[' (строка {n}, столбец {col})',' (line {n}, column {col})'],
  batchErrorLine:[' (строка {n})',' (line {n})'],
  'import.batchEncoding':['Не удалось определить кодировку текста. Открой этот файл отдельно, чтобы выбрать кодировку.','Text encoding could not be detected. Open this file separately to choose its encoding.'],
  'import.batchNoRows':['Нет строк с данными','No data rows found'],
@@ -243,7 +244,7 @@ export function App(){
     setNotice(failed.length?'':summary);
     if(failed.length){
      setOriginLoading(null);
-     await choose(summary+'\n'+t('batchSkipped')+'\n'+failed.map(({name,reason,line})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))+(line===undefined?'':t('batchErrorLine').replace('{n}',String(line)))).join('\n'),[{key:'cancel',text:t('close')}]);
+     await choose(summary+'\n'+t('batchSkipped')+'\n'+failed.map(({name,reason,line,column})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))+(line===undefined?'':t(column===undefined?'batchErrorLine':'batchErrorCell').replace('{n}',String(line)).replace('{col}',String(column)))).join('\n'),[{key:'cancel',text:t('close')}]);
     }
    }catch(e){if(!controller.signal.aborted)setError(String(e))}finally{setOriginLoading(null)}
   }finally{dropBusy.current=false}
