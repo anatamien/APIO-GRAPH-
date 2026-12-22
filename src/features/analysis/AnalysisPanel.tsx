@@ -223,7 +223,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
       object.zIndex = Math.max(0, ...p.objects.map(o => o.zIndex)) + 1;
       return { ...p, objects: [...p.objects, object], editor: { ...p.editor, selectedObjectId: object.id } };
     });
-    cancel();
+    // Adding an annotation leaves the fitted result available to apply.
   }
   const previewId=useId(),previewSection=useRef<HTMLDivElement>(null);
   function showPreview(){

@@ -217,10 +217,14 @@ test('MTH editable fit equation adds a Courier New text object', async ({ page }
   await expect(panel.getByLabel('Уравнение', { exact: true })).toHaveValue('y = 2*x + 1');
   await panel.getByLabel('Уравнение', { exact: true }).fill('y = 2*x + 1  ·  control');
   await panel.getByRole('button', { name: 'Добавить уравнение на график', exact: true }).click();
+  await expect(panel.getByLabel('Уравнение', { exact: true })).toHaveValue('y = 2*x + 1  ·  control');
+  expect((await saved(page)).calculations).toHaveLength(0);
+  await panel.getByRole('button', { name: 'Добавить результат', exact: true }).click();
   const project = await saved(page);
+  expect(project.calculations).toHaveLength(1);
+  expect(project.calculations[0]).toMatchObject({ kind: 'linear-fit', summary: { a: expect.closeTo(2, 12), b: expect.closeTo(1, 12) } });
   expect(project.objects).toHaveLength(1);
   expect(project.objects[0]).toMatchObject({ type: 'text', style: { fontFamily: 'Courier New' }, text: [{ text: 'y = 2*x + 1  ·  control', baseline: 'normal' }] });
-  expect(project.calculations).toHaveLength(0);
 });
 
 test('keyboard focus survives Worker validation, preview and applying a result', async ({page})=>{
