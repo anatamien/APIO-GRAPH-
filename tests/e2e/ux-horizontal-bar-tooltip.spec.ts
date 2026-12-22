@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+import {addPairs,createProject} from '../../src/domain/model';
+import {createCoordinates} from '../../src/domain/geometry';
+import {setPlotKind} from '../../src/domain/seriesPlots';
+test('horizontal bar readout follows displayed axes and their uncertainties',async({page})=>{
+ const raw=addPairs(createProject(),[{x:2,y:8,errorX:.25,errorY:.5},{x:7,y:3}],'Measurements');
+ const p=setPlotKind(raw,raw.series[0].id,'bars');
+ p.viewport={xMin:0,xMax:10,yMin:0,yMax:10};
+ p.legend.visible=false;
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Bars.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await expect(page.locator('[data-plot-path=bars]')).toHaveCount(1);
+ const box=(await page.getByTestId('chart').boundingBox())!;
+ const c=createCoordinates(p,box.width,box.height);
+ await page.mouse.move(box.x+c.x(8),box.y+c.y(2));
+ const tip=page.getByRole('tooltip');
+ await expect(tip).toContainText('X 8');
+ await expect(tip).toContainText('Y 2');
+ await expect(tip).toContainText('X [7.5; 8.5]');
+ await expect(tip).toContainText('Y [1.75; 2.25]');
+});
