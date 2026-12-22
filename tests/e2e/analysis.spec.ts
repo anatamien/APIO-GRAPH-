@@ -371,3 +371,24 @@ test('the X range explains invalid bounds before starting a calculation and reco
   expect(result.calculations[0].parameters.fitRange).toEqual([0,2]);
   expect(result.calculations[0].summary).toMatchObject({a:expect.closeTo(2,12)});
 });
+
+test('integral preview and saved metadata use the selected dataset units rather than axis units', async ({page})=>{
+  let project=addPairs(createProject(),[{x:0,y:0},{x:1,y:2},{x:2,y:4}],'Scan');
+  project=addPairs(project,[{x:0,y:10},{x:1,y:14},{x:2,y:18}],'Scan');
+  project.axes.x.unit='min';project.axes.y.unit='V';
+  project.extensions.datasetUnits={[project.datasets[0].id]:{x:'s',y:'mV'},[project.datasets[1].id]:{x:'ms',y:'uV'}};
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles({name:'units.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  const panel=await openAnalysis(page);
+  await panel.locator('select').filter({has:page.locator('option[value="integral"]')}).selectOption('integral');
+  const source=panel.locator('select').filter({has:page.locator(`option[value="${project.series[1].id}"]`)});
+  await source.selectOption(project.series[0].id);
+  await expect(panel.locator('.analysis-note').filter({hasText:'s × mV'})).toBeVisible();
+  await source.selectOption(project.series[1].id);
+  await expect(panel.locator('.analysis-note').filter({hasText:'ms × uV'})).toBeVisible();
+  await calculate(panel);
+  await expect(panel.locator('.legacy-analysis-preview dd').first()).toHaveText('28');
+  await panel.locator('.analysis-preview-actions .primary').click();
+  const p=await saved(page);
+  expect(p.calculations[0]).toMatchObject({sourceDatasetIds:[project.datasets[1].id],parameters:{sourceUnits:{x:'ms',y:'uV'}},summary:{integral:28}});
+});

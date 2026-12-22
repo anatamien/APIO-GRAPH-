@@ -17,7 +17,7 @@ import { makeObject, type CalculationKind, type Point, type ProjectDocument, typ
 import { MathError, type CalculationResult } from '../../domain/math';
 import { addCalculation } from './operations';
 import { AnalysisWorkerClient } from './workerClient';
-import {dependencyIndex,seriesByDataset} from '../../domain/dependencies';
+import {datasetUnits,dependencyIndex,seriesByDataset} from '../../domain/dependencies';
 import {applyCalculationPatches,calculationInputsUnchanged,replaceCalculation} from './recalculation';
 import { analysisTranslations } from './errors';
 import './analysis.css';
@@ -161,6 +161,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
   },[sources,project.datasets,project.series,index]);
   const series = sources.find(s => s.id === sourceId);
   const dataset = project.datasets.find(d => d.id === (series?.datasetId??sourceId.replace(/^dataset:/,'')));
+  const sourceUnits = dataset ? datasetUnits(project, dataset.id) : undefined;
   const bounds = useMemo(() => {
     let min = Infinity, max = -Infinity;
     for (const p of dataset?.points ?? []) { min = Math.min(min, p.x); max = Math.max(max, p.x); }
@@ -285,8 +286,8 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     {kind !== 'statistics' && <><Check label={t('sortCopy')} value={sortCopy} onChange={setSortCopy} /><Select label={t('duplicates')} value={!isFit(kind) && duplicates === 'default' ? 'reject' : duplicates} items={(isFit(kind) ? ['default', 'reject', 'mean', 'median'] : ['reject', 'mean', 'median']).map(value => [value, t(value === 'default' ? 'analysisRetainDuplicates' : value)])} onChange={setDuplicates} /></>}
     {kind === 'interpolation' && <><Field label={t('step')}><input aria-label={t('step')} type="text" inputMode="decimal" placeholder={t('auto')} value={stepText} onChange={e => setStepText(e.target.value)} disabled={!!xText.trim()} /></Field><Field label={t('xValues')}><input aria-label={t('xValues')} type="text" value={xText} onChange={e => setXText(e.target.value)} /></Field><Check label={t('extrapolate')} value={extrapolate} onChange={setExtrapolate} /><p className="analysis-note">{t('analysisExtrapolation')}</p></>}
     {['exponential-fit', 'power-fit', 'savitzky-golay', 'derivative', 'integral', 'moving-average'].includes(kind) && <ContextHelp label={t('uiMethodHelp')}>{t(kind === 'exponential-fit' ? 'logMethod' : kind === 'power-fit' ? 'analysisPowerMethod' : kind === 'savitzky-golay' ? 'calculationMethod' : kind === 'derivative' ? 'analysisDerivativeMethod' : kind === 'integral' ? 'analysisIntegralMethod' : 'analysisMovingMethod')}</ContextHelp>}
-    {kind === 'derivative' && <p className="analysis-note">{t('unit')}: {project.axes.y.unit || 'Y'}/{project.axes.x.unit || 'X'}</p>}
-    {kind === 'integral' && <p className="analysis-note">{t('unit')}: {project.axes.x.unit || 'X'} × {project.axes.y.unit || 'Y'}</p>}
+    {kind === 'derivative' && <p className="analysis-note">{t('unit')}: {sourceUnits?.y || 'Y'}/{sourceUnits?.x || 'X'}</p>}
+    {kind === 'integral' && <p className="analysis-note">{t('unit')}: {sourceUnits?.x || 'X'} × {sourceUnits?.y || 'Y'}</p>}
 
 
     </ParameterGroup>
