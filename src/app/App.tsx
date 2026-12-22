@@ -197,7 +197,7 @@ export function App(){
   }
   if(file.name.toLowerCase().endsWith('.aph')){
    const text=decodeText(file.bytes);let readonly=false;let result:ReturnType<typeof deserialize>;
-   try{result=deserialize(text)}catch(e){const raw=JSON.parse(text) as ProjectDocument;if(!/^\d+\./.test(raw.schemaVersion)||parseInt(raw.schemaVersion)<=1)throw e;result=deserialize(JSON.stringify({...raw,schemaVersion:'1.0.0'}));readonly=true}
+   try{result=deserialize(text)}catch(e){if(e instanceof SyntaxError)throw new Error('WORKSPACE_INVALID_PROJECT: '+e.message);const raw=JSON.parse(text) as ProjectDocument;if(!/^\d+\./.test(raw.schemaVersion)||parseInt(raw.schemaVersion)<=1)throw e;result=deserialize(JSON.stringify({...raw,schemaVersion:'1.0.0'}));readonly=true}
    if(result.warnings.some(w=>w.includes('MISSING_POINT'))||readonly){const answer=await choose(t('safeMode')+'\n'+result.warnings.map(w=>errorMessage(w,t)+'\n'+w).join('\n'),[{key:'open',text:t('open')},{key:'cancel',text:t('cancel')}]);if(answer!=='open')return;readonly=true}
    workspace.current.add(result.project,{path:file.path,readOnly:readonly});resetEditor();if(result.warnings.some(w=>w.includes('MANY_TICKS')))setNotice(t('manyTicks'));if(workspace.current.dirty)await persistRecovery();
   }else{setImportSource('file');if(destination)setImportDestination(destination);else if(panel!=='import'){setImportDestination('new');setImportLocked(false)}let decoded:string;try{decoded=decodeText(file.bytes)}catch{setPanel('none');setSelection([]);setEncodingFile(file);return}setSourceName(file.name);setSourceText(decoded);setPanel('import')}
