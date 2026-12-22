@@ -2,7 +2,7 @@ import {anchorLinked} from '../../domain/anchorTransforms';
 import {MathTextField} from '../../app/ui/MathTextField';
 import {AxisCopyButton,ObjectTransfer,type AxisLabelSource,type ObjectTransferProps} from './DocumentActions';
 import {DiagramTableEditor} from './DiagramTableEditor';
-import {useState,useEffect,useMemo} from 'react';
+import {useState,useEffect,useMemo,useId} from 'react';
 import type {ProjectDocument,Axis,DrawObject,Dash,Marker} from '../../domain/model';
 import {axisTicks,textRotation,autoRange} from '../../domain/geometry';
 import {Field,NumberField,Check,Select,SegmentControl,ParameterGroup,Panel,type T} from '../../app/controls';
@@ -12,12 +12,12 @@ import {SeriesPanel} from './SeriesPanel';
 import {AnchorEditor} from './AnchorEditor';
 import {TextEditor} from './TextEditor';
 addTranslations({showPoints:['Показывать точки','Show points'],lineMode:['Только линия','Line only'],pointsMode:['Только точки','Points only']});
-addTranslations({uiAxisText:['Подпись и единица','Label and unit'],uiAxisRange:['Границы оси','Axis range'],uiAxisTicks:['Деления и числа','Ticks and numbers'],uiObjectContent:['Объект','Object'],uiTextContent:['Текст и шрифт','Text and font'],uiObjectAppearance:['Оформление','Appearance'],uiObjectPosition:['Положение и привязка','Position and binding'],uiManual:['Вручную','Manual'],uiAutoRange:['Текущий автоматический диапазон','Current automatic range'],uiLegendPosition:['Положение легенды','Legend position']});
+addTranslations({uiAxisUnitInLabel:['Чтобы единица была видна на графике и в экспорте, добавьте ее в подпись.','To show the unit on the graph and in exported images, include it in the label.'],uiAxisText:['Подпись и единица','Label and unit'],uiAxisRange:['Границы оси','Axis range'],uiAxisTicks:['Деления и числа','Ticks and numbers'],uiObjectContent:['Объект','Object'],uiTextContent:['Текст и шрифт','Text and font'],uiObjectAppearance:['Оформление','Appearance'],uiObjectPosition:['Положение и привязка','Position and binding'],uiManual:['Вручную','Manual'],uiAutoRange:['Текущий автоматический диапазон','Current automatic range'],uiLegendPosition:['Положение легенды','Legend position']});
 export interface InspectorProps extends ObjectTransferProps {focusObjectName?:boolean;axisLabelSource?:AxisLabelSource;project:ProjectDocument;selection:string;onChange:(label:string,fn:(p:ProjectDocument)=>ProjectDocument)=>void;t:T;onClose:()=>void;onKeyboardDelete?:()=>void}
 const dashItems=(t:T):[string,string][]=>['solid','dash','dot','dash-dot'].map(a=>[a,t(a==='dash'?'dashLine':a)]);
 const markerItems=(t:T):[string,string][]=>['circle','square','triangle','diamond','cross','plus'].map(a=>[a,t(a)]);
 export function Inspector({project:p,selection,onChange,t,onClose,onKeyboardDelete,focusObjectName,axisLabelSource,destinations,onSendObject}:InspectorProps){
- const [error,setError]=useState('');
+ const [error,setError]=useState(''),axisUnitHintId=useId();
  useEffect(()=>setError(''),[selection]);
  const [kind,id]=selection.split(':');const axis=id==='y'?'y':'x';const s=p.series.find(a=>a.id===id),o=p.objects.find(a=>a.id===id);
  const brokenAnchors=useMemo(()=>!!o?.anchors.some(anchor=>anchor.mode==='point'&&!anchorLinked(p,anchor)),[o?.anchors,p.datasets]);
@@ -52,7 +52,8 @@ export function Inspector({project:p,selection,onChange,t,onClose,onKeyboardDele
   <ParameterGroup title={t('uiAxisText')}>
    <MathTextField label={t('label')} value={a.label} onChange={label=>setAxis({label})} symbolTarget="axis-label" stack t={t}/>
    <AxisCopyButton axis={axis} source={axisLabelSource} t={t} onApply={label=>onChange('SetAxis',q=>({...q,axes:{...q.axes,[axis]:{...q.axes[axis],label}}}))}/>
-   <MathTextField label={t('unit')} value={a.unit} onChange={unit=>setAxis({unit})} t={t}/>
+   <MathTextField label={t('unit')} value={a.unit} onChange={unit=>setAxis({unit})} describedBy={a.unit.trim()?axisUnitHintId:undefined} t={t}/>
+   {a.unit.trim()&&<p id={axisUnitHintId} className="muted">{t('uiAxisUnitInLabel')}</p>}
   </ParameterGroup>
   <ParameterGroup title={t('uiAxisRange')}>
    <SegmentControl label={t('rangeMode')} value={a.mode} items={['auto','manual'].map(v=>[v,t(v==='manual'?'uiManual':'auto')])} onChange={v=>setAxis({mode:v as Axis['mode']})}/>
