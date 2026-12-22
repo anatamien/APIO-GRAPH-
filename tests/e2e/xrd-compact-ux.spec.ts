@@ -133,3 +133,25 @@ test('closing a diffraction panel asks before discarding added CIF files',async(
   await expect(panel).toHaveCount(0);
   await expect(math).toBeFocused();
 });
+
+test('editing structural background supports invalidates their earlier review',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ await page.goto('/');
+ const {project}=xrdFixture();
+ await page.locator('input[type=file]').setInputFiles({name:'Synthetic.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+ await page.getByRole('button',{name:'Mathematics',exact:true}).click();
+ await page.locator('.analysis-operation').selectOption('xrd-fit');
+ const panel=page.locator('.xrd-panel');
+ await expect(panel.getByLabel('Analysis method',{exact:true})).toHaveValue('structural');
+ await panel.getByText('Background',{exact:true}).click();
+ await panel.getByLabel('Automatic supports',{exact:true}).uncheck();
+ const text=panel.locator('details').filter({has:page.getByLabel('Automatic supports',{exact:true})}).locator('textarea');
+ const reviewed=panel.getByLabel('Supports reviewed',{exact:true});
+ await text.fill('10\t50\t2\n12\t50\t2\n14\t50\t2\n16\t50\t2');
+ await reviewed.check();
+ await text.fill('10\t60\t2\n12\t50\t2\n14\t50\t2\n16\t50\t2');
+ await expect(reviewed).not.toBeChecked();
+ await expect(text).toHaveValue(/^10\t60\t2/);
+ await reviewed.check();
+ await expect(reviewed).toBeChecked();
+});
