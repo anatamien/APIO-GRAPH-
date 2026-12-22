@@ -5,7 +5,7 @@ import {navigateProject} from './project';
 import {visualState,visibilityDescription} from './visualHistory';
 import {invalidateDependents} from './dependencies';
 export type Transform = (p: ProjectDocument) => ProjectDocument;
-interface Entry {label:string;before:ProjectDocument;after:ProjectDocument;bytes:number;visual:boolean;description?:{label:string;curveName:string}}
+interface Entry {label:string;before:ProjectDocument;beforeMoveView?:ProjectDocument;after:ProjectDocument;bytes:number;visual:boolean;description?:{label:string;curveName:string}}
 /** Compare changed branches only; untouched measurement arrays are shared and skipped. */
 export function sameValue(a:unknown,b:unknown):boolean{
  if(Object.is(a,b))return true;
@@ -28,8 +28,9 @@ export class History {
   navigate(viewport:ProjectDocument['viewport']){const next=navigateProject(this.current,viewport);if(next)this.view=next}
   activateArea(id:string){this.view=activateArea(this.current,id)}
   navigateAreas(views:Map<string,ProjectDocument['viewport']>){const p=syncArea(this.current),layout=plotAreas(p);if(!layout)return;const areas=layout.areas.map(a=>{const view=views.get(a.id);return view&&navigateProject({...p,axes:a.axes,viewport:a.viewport,extensions:{}},view)?{...a,viewport:view}:a}),active=areas.find(a=>a.id===layout.activeId)!;this.view={...p,viewport:active.viewport,extensions:{...p.extensions,plotAreas:{...layout,areas}}}}
-  execute(label:string,apply:Transform){const before=this.document,current=this.current,after=apply(current);if(sameValue(after,current))return;const previousResults=new Set(before.calculations.map(c=>c.data?.peaks)),resultBytes=after.calculations.reduce((n,c)=>n+(c.data?.peaks&&!previousResults.has(c.data.peaks)?c.data.peaks.length*128:0),0);const bytes=resultBytes+(after.datasets===before.datasets?2048:after.datasets.reduce((n,d)=>n+(before.datasets.includes(d)?0:d.points.length*64),2048)),visual=!sameValue(visualState(current),visualState(after));this.past.push({label,before,after,bytes,visual,description:visual?visibilityDescription(current,after):undefined});this.memory+=bytes;this.future=[];this.document=after;this.view=null;while((this.past.length>200||this.memory>64*1024*1024)&&this.past.length>1){this.memory-=this.past.shift()!.bytes;this.offset++}}
-  undo(){const a=this.past.pop();if(a){this.memory-=a.bytes;this.future.push(a);this.document=a.before;this.view=null}}
+  execute(label:string,apply:Transform){const before=this.document,current=this.current,after=apply(current);if(sameValue(after,current))return;const previousResults=new Set(before.calculations.map(c=>c.data?.peaks)),resultBytes=after.calculations.reduce((n,c)=>n+(c.data?.peaks&&!previousResults.has(c.data.peaks)?c.data.peaks.length*128:0),0);const bytes=resultBytes+(after.datasets===before.datasets?2048:after.datasets.reduce((n,d)=>n+(before.datasets.includes(d)?0:d.points.length*64),2048)),visual=!sameValue(visualState(current),visualState(after));this.past.push({label,before,...(this.view&&(label==='MoveObject'||label==='MoveObjects')?{beforeMoveView:this.view}:{}),after,bytes,visual,description:visual?visibilityDescription(current,after):undefined});this.memory+=bytes;this.future=[];this.document=after;this.view=null;while((this.past.length>200||this.memory>64*1024*1024)&&this.past.length>1){this.memory-=this.past.shift()!.bytes;this.offset++}}
+  // Undo a drag in the view where it was performed without promoting navigation to a document edit.
+  undo(){const a=this.past.pop();if(a){this.memory-=a.bytes;this.future.push(a);this.document=a.before;this.view=a.beforeMoveView??null}}
   redo(){const a=this.future.pop();if(a){this.past.push(a);this.memory+=a.bytes;this.document=a.after;this.view=null}}
   markSaved(){this.saved=this.document}
   /** Confirm the revision actually written, even if editing or Undo continued. */

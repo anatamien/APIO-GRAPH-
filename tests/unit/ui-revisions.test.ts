@@ -27,6 +27,21 @@ describe('document history and navigation',()=>{
   history.undo();expect(history.current.project.title).toBe(original.project.title);expect(history.dirty).toBe(true);
   history.redo();expect(history.dirty).toBe(false);
  });
+ it.each(['MoveObject','MoveObjects'])('Undo %s restores transient view without making navigation dirty',label=>{
+  const p=createProject(),object=makeObject('text',[{mode:'data',x:2,y:3}],'Peak');p.objects=[object];
+  const history=new History(p),view={xMin:1,xMax:6,yMin:2,yMax:7};
+  history.navigate(view);
+  history.execute(label,q=>({...q,objects:[{...object,anchors:[{mode:'data',x:4,y:5}]}]}));
+  const moved=history.current;
+  history.undo();
+  expect(history.current.viewport).toEqual(view);
+  expect(history.current.objects).toBe(p.objects);
+  expect(history.canUndo).toBe(false);
+  expect(history.dirty).toBe(false);
+  history.redo();
+  expect(history.current).toBe(moved);
+  expect(history.dirty).toBe(true);
+ });
  it('snapshots are shared, reversible, include redo states and branch after a jump',()=>{
   const history=new History(createProject());const initial=history.current;
   for(const title of ['first','second','third'])history.execute(title,p=>({...p,project:{...p.project,title}}));
