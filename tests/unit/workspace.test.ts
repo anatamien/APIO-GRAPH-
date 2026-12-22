@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {Workspace,graphDisplayNames,graphName,graphFilename} from '../../src/domain/workspace';
+import {Workspace,graphDisplayNames,graphName,graphFilename,graphCopyFilename} from '../../src/domain/workspace';
 import {createProject,addPairs} from '../../src/domain/model';
 import {serialize} from '../../src/domain/project';
 
@@ -41,4 +41,12 @@ it('stores each open document exactly once while retaining the legacy project en
  const w=new Workspace(),first=measured(),second=measured();w.add(first,{dirty:true});w.add(second,{dirty:true});
  const text=w.recovery();expect(text.split(first.datasets[0].points[0].id).length-1).toBe(1);expect(text.split(second.datasets[0].points[0].id).length-1).toBe(1);
  const q=new Workspace();q.restore(text,null);expect(q.tabs.map(t=>t.history.current.datasets)).toEqual([first.datasets,second.datasets]);
+});
+
+
+it('names graph copies distinctly after applying the APH extension, reserving literal suffixes',()=>{
+ const w=new Workspace();
+ const tabs=['Repeated.txt','Repeated.txt','Repeated (2).txt','Repeated.csv'].map(label=>{const tab=w.add(measured());tab.label=label;return tab});
+ expect(tabs.map(t=>graphCopyFilename(w.tabs,t,'Graph'))).toEqual(['Repeated (1).aph','Repeated (3).aph','Repeated (2).aph','Repeated (4).aph']);
+ expect(tabs.map(t=>graphFilename(t,'Graph'))).toEqual(['Repeated.aph','Repeated.aph','Repeated (2).aph','Repeated.aph']);
 });

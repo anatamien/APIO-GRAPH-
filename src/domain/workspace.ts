@@ -94,3 +94,21 @@ export function graphDisplayNames(tabs:GraphTab[],unnamed:string):Map<string,{na
  }));
 }
 export function graphFilename(tab:GraphTab,unnamed:string):string{return graphName(tab,unnamed).replace(/\.(aph|txt|csv|tsv|opj|opju|org)$/i,'')+'.aph'}
+
+
+export function graphCopyFilename(tabs:GraphTab[],target:GraphTab,unnamed:string):string{
+ const names=tabs.map(tab=>graphFilename(tab,unnamed)),labels=graphDisplayNames(tabs,unnamed);
+ const reserved=new Set(names.map(name=>name.toLowerCase())),counts=new Map<string,number>();
+ for(const name of names){const key=name.toLowerCase();counts.set(key,(counts.get(key)??0)+1)}
+ for(const [i,tab] of tabs.entries()){
+  const name=names[i],suffix=labels.get(tab.id)?.suffix;
+  let candidate=name;
+  if(suffix||(counts.get(name.toLowerCase())??0)>1){
+   let ordinal=suffix?Number(suffix.slice(2,-1)):1;
+   do{candidate=name.slice(0,-4)+` (${ordinal++}).aph`}while(reserved.has(candidate.toLowerCase()));
+   reserved.add(candidate.toLowerCase());
+  }
+  if(tab.id===target.id)return candidate;
+ }
+ return graphFilename(target,unnamed);
+}

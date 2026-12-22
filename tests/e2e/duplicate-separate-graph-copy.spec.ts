@@ -1,0 +1,54 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {createProject,addPairs,id} from '../../src/domain/model';
+import {writeWorkspace,readWorkspace} from '../../src/features/workspace/archive';
+import {downloadedGraph} from './projectDownload';
+
+test('separate copies distinguish duplicate graph tabs without clearing workspace edits',async({page})=>{
+ const tabs=[0,1].map(i=>({id:id(),label:'Repeated.txt',project:addPairs(createProject(),[{x:1,y:i+1},{x:2,y:i+4}],String(i))}));
+ const source=Buffer.from(await writeWorkspace({id:id(),activeId:tabs[1].id,tabs}));
+ await page.addInitScript(()=>localStorage.setItem('apio.settings','{"language":"en"}'));
+ await page.goto('/');
+ await page.locator('input[type=file]').setInputFiles({name:'Both graphs.aph',mimeType:'application/zip',buffer:source});
+ const first=page.getByRole('tab',{name:'Repeated.txt (1)',exact:true});
+ const second=page.getByRole('tab',{name:'Repeated.txt (2)',exact:true});
+ await expect(second).toHaveAttribute('aria-selected','true');
+ await page.locator('header').getByRole('button',{name:'Data table',exact:true}).click();
+ const data=page.getByRole('dialog',{name:'Data table',exact:true});
+ await data.getByRole('button',{name:'Y 1: 2',exact:true}).dblclick();
+ const input=data.getByRole('textbox',{name:'Y 1',exact:true});
+ await input.fill('47');
+ await input.press('Enter');
+ await expect(second).toHaveAttribute('aria-description','Unsaved changes');
+ await expect(first).not.toHaveAttribute('aria-description','Unsaved changes');
+ await page.getByRole('button',{name:'Save options',exact:true}).click();
+ const pendingCopy=page.waitForEvent('download');
+ await page.getByRole('menuitem',{name:'Save current graph separately',exact:true}).click();
+ const copy=await pendingCopy;
+ expect(copy.suggestedFilename()).toBe('Repeated (2).aph');
+ const copyBytes=await readFile((await copy.path())!);
+ const graph=await downloadedGraph(copyBytes);
+ expect(graph.datasets[0].points[0].y).toBe(47);
+ await expect(second).toHaveAttribute('aria-description','Unsaved changes');
+
+ const pendingBoth=page.waitForEvent('download');
+ await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const both=await pendingBoth;
+ expect(both.suggestedFilename()).toBe('Both graphs.aph');
+ const bothBytes=await readFile((await both.path())!);
+ const archive=await readWorkspace(new Uint8Array(bothBytes));
+ expect(archive.manifest.tabs.map(t=>t.id)).toEqual(tabs.map(t=>t.id));
+ expect(archive.manifest.activeId).toBe(tabs[1].id);
+ expect(archive.graph(tabs[0].id).datasets).toEqual(tabs[0].project.datasets);
+ expect(archive.graph(tabs[1].id).datasets).toEqual(graph.datasets);
+ await expect(second).not.toHaveAttribute('aria-description','Unsaved changes');
+
+ const reopen=await page.context().newPage();
+ await reopen.goto('/');
+ await reopen.locator('input[type=file]').setInputFiles({name:'Both graphs.aph',mimeType:'application/zip',buffer:bothBytes});
+ await expect(reopen.getByRole('tab',{name:'Repeated.txt (2)',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(reopen.getByRole('tab')).toHaveCount(2);
+ await reopen.locator('input[type=file]').setInputFiles({name:'Repeated (2).aph',mimeType:'application/json',buffer:copyBytes});
+ await expect(reopen.getByRole('tab',{name:'Repeated (2).aph',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(reopen.getByRole('tab')).toHaveCount(3);
+});

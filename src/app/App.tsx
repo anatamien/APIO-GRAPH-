@@ -14,7 +14,7 @@ import {setWindowLayout} from '../platform/window';
 import {HistoryPanel} from '../features/history/HistoryPanel';
 import {id,createProject,type ProjectDocument,type CalculationKind} from '../domain/model';
 import {type Transform} from '../domain/commands';
-import {Workspace,graphDisplayNames,graphName,graphFilename,tabDirty,type GraphTab} from '../domain/workspace';
+import {Workspace,graphDisplayNames,graphName,graphFilename,graphCopyFilename,tabDirty,type GraphTab} from '../domain/workspace';
 import {SeriesPanel} from '../features/inspector/SeriesPanel';
 import {ObjectPanel} from '../features/inspector/ObjectPanel';
 import {deserialize,validateProject,validateEdit} from '../domain/project';
@@ -154,12 +154,13 @@ export function App(){
  useEffect(()=>{tabViews.current.set(active.id,{selection,panel:['none','series','objects','data-results'].includes(panel)?panel:'none'})},[active.id,selection,panel]);
  const resetEditor=()=>{setObjectProperties(null);if(consumePreferenceNotice())setNotice(t('lastTickReset'));setWelcome(null);setPanel('none');setSelection([]);setPreview(null);setTool('select');setEncodingFile(null);setSaveMenu(false);setSourceText('');setSourceName('');setAnalysisIntent(old=>({session:old.session+1}));setTableIntent(old=>({session:old.session+1}));render()};
  const switchTab=async(tabId:string)=>{window.dispatchEvent(new Event('apio:commit-editor'));if(decision||workspace.current.activeId===tabId)return;const tab=workspace.current.tabs.find(t=>t.id===tabId);if(!tab)return;try{if(tab.deferred)await workspace.current.materialize(tab)}catch(error){setError(String(error));return}if(!workspace.current.tabs.includes(tab))return;const retained=tabViews.current.get(tabId);workspace.current.activate(tabId);resetEditor();if(retained&&!workspace.current.active.origin){const q=workspace.current.active.history.current;setSelection(retained.selection.filter(key=>key.startsWith('series:')?q.series.some(s=>key===`series:${s.id}`):key.startsWith('object:')?q.objects.some(o=>key===`object:${o.id}`):key.startsWith('axis:')||key==='legend'));setPanel(retained.panel)}};
+ const copyFilename=(target:GraphTab)=>graphCopyFilename(workspace.current.tabs,target,t('graph'));
  const saveSingle=async(saveAs=false,target:GraphTab=active):Promise<boolean>=>{window.dispatchEvent(new Event('apio:commit-editor'));
   if(target.readOnly){setNotice(t('readOnly'));return false}
-  if(target.origin&&workspace.current.unified){try{const isolated=new Workspace();isolated.tabs=[target];isolated.activeId=target.id;const bytes=await workspaceBytes(captureWorkspace(isolated)),path=await saveWorkspaceFile(bytes,graphFilename(target,t('graph')),true);if(path){setNotice(t('saved'));return true}return false}catch(error){setError(String(error));return false}}
+  if(target.origin&&workspace.current.unified){try{const isolated=new Workspace();isolated.tabs=[target];isolated.activeId=target.id;const bytes=await workspaceBytes(captureWorkspace(isolated)),path=await saveWorkspaceFile(bytes,copyFilename(target),true);if(path){setNotice(t('saved'));return true}return false}catch(error){setError(String(error));return false}}
   if(target.origin){try{const confirmSaved=target.origin.history.saveCheckpoint(),path=await saveOrigin(target.origin,target.path??graphFilename(target,t('graph')),saveAs);if(!path)return false;workspace.current.savedPath(target,path);if(!workspace.current.unified)confirmSaved();await persistRecovery();setNotice(t('saved'));render();return true}catch(e){setError(String(e));return false}}
   try{
-   const copy=saveAs&&workspace.current.unified,filename=(copy?null:target.path)??graphFilename(target,t('graph'));
+   const copy=saveAs&&workspace.current.unified,filename=copy?copyFilename(target):target.path??graphFilename(target,t('graph'));
    const confirmSaved=target.history.saveCheckpoint(),q=target.history.current,output={...q,project:{...q.project,updatedAt:new Date().toISOString()}},bytes=isDesktop()?await serializeBytesAsync(output,true):await serializeAsync(output,true),path=await saveProject(bytes,filename,saveAs);
    if(!path)return false;
    if(!copy){workspace.current.savedPath(target,path);target.placeholder=false;if(!workspace.current.unified)confirmSaved()}
