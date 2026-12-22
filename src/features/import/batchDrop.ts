@@ -35,6 +35,7 @@ export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'over
    if(!file)throw new Error('import.parseFailure');
    const table=await parse(decodeText(file.bytes),signal);
    if(table.ambiguous)throw new Error('import.ambiguous');
+   if(!table.rows.length&&!table.diagnostics.length)throw new Error('import.batchNoRows');
    if(!table.rows.length||table.rows.length>1_000_000)throw new Error('batchXY');
    const rowIssue=table.rows.find(r=>r.values[0]==null||r.values[1]==null);
    const formatLine=table.diagnostics.reduce((first,d)=>d.code==='column_count'||d.code.includes('quote')?Math.min(first,d.line):first,Infinity);

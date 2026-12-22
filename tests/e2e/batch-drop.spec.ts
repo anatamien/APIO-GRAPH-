@@ -212,3 +212,19 @@ test('mixed drop with an image identifies it without calling it a project',async
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await expect(page.getByRole('tab',{name:'series',exact:true})).toHaveCount(0);
 });
+
+test('batch reports a comment-only measurement as having no data rows',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible();
+ await page.evaluate(()=>{
+  const files=new DataTransfer();
+  files.items.add(new File(['# Instrument notes only\n\n'],'empty.txt'));
+  files.items.add(new File(['X;Y\n1;2\n3;4'],'readable.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:files,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ const report=page.getByRole('dialog');
+ await expect(report).toContainText('Imported files: 1');
+ await expect(report).toContainText('empty.txt: No data rows found');
+ await page.keyboard.press('Escape');
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','2');
+});
