@@ -225,7 +225,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     if (derived) { setError(t('table.derivedReadOnly')); return }
     pasteOpener.current=document.activeElement instanceof HTMLElement&&document.activeElement!==document.body?document.activeElement:null
     setPasteRow(Math.max(0, points.findIndex(point => point.id === selected?.id)))
-    setPasteField(editing?.field ?? selectedField)
+    setPasteField(editing?.field ?? (selected ? selectedField : 'x'))
     setPasteText(text)
     setSkipPasteErrors(false)
     setEditing(null)

@@ -3,7 +3,7 @@ import {enterEditor} from './helpers';
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ProjectDocument } from '../../src/domain/model'
-import { makeObject } from '../../src/domain/model'
+import { addPairs, createProject, makeObject } from '../../src/domain/model'
 
 const headerButton = (page: Page, name: string) => page.locator('header').getByRole('button', { name, exact: true })
 const dataPanel = (page: Page) => page.getByRole('dialog', { name: 'Таблица данных', exact: true })
@@ -305,4 +305,24 @@ test('paste rejects a fractional row target and recovers on a whole row',async({
   await apply.click()
   await expect(preview).toHaveCount(0)
   expect((await savedProject(page)).datasets[0].points).toEqual(before.datasets[0].points.map((point,i)=>i===1?{...point,x:10,y:20}:point))
+})
+
+
+test('switching datasets resets the default paste destination to column X',async({page})=>{
+  const project=addPairs(addPairs(createProject(),[{x:0,y:1},{x:1,y:2}],'First'),[{x:5,y:10},{x:6,y:20}],'Second')
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({name:'Two sets.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))})
+  await headerButton(page,'Таблица').click()
+  const panel=dataPanel(page), select=panel.getByRole('combobox',{name:'Серия / набор данных',exact:true})
+  await select.selectOption({index:0})
+  await panel.getByRole('button',{name:'Y 1: 1',exact:true}).click()
+  await select.selectOption({index:1})
+  await panel.getByRole('button',{name:'Вставить диапазон',exact:true}).click()
+  const preview=panel.getByRole('dialog',{name:'Предпросмотр вставки',exact:true})
+  await expect(preview.getByRole('combobox',{name:'Начать со столбца',exact:true})).toHaveValue('x')
+  await preview.getByRole('textbox',{name:'Исходный текст',exact:true}).fill('50\t100\n60\t200')
+  await preview.getByRole('button',{name:'Применить диапазон',exact:true}).click()
+  const after=await savedProject(page)
+  expect(after.datasets[0].points).toEqual(project.datasets[0].points)
+  expect(after.datasets[1].points).toEqual(project.datasets[1].points.map((p,i)=>({...p,x:50+i*10,y:100+i*100})))
 })
