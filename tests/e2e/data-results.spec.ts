@@ -177,3 +177,18 @@ test('renaming a result restores focus to the action after Escape and Apply',asy
  await expect(rename).toBeFocused();
  expect((await save(page)).calculations[4].parameters.resultName).toBe('Confirmed area');
 });
+
+test('filtering the data tree cannot open actions for a hidden selection',async({page})=>{
+ const p=addPairs(createProject(),[{x:0,y:0},{x:1,y:2},{x:2,y:4}],'A');
+ for(let i=0;i<105;i++)p.calculations.push({id:id(),kind:'statistics',sourceDatasetIds:[p.datasets[0].id],resultDatasetId:null,parameters:{resultName:`Result ${i}`},algorithmVersion:1,status:'valid',summary:{n:3,meanY:2}});
+ await load(page,p);await openTree(page);
+ const tree=page.getByRole('tree');
+ await tree.focus();await page.keyboard.press('End');
+ await expect(page.getByRole('treeitem',{selected:true})).toContainText('Result 104');
+ await page.locator('.data-results-panel input').first().fill('Result 103');
+ await expect(page.getByRole('treeitem',{selected:true})).toHaveCount(0);
+ await tree.focus();await page.keyboard.press('Shift+F10');await expect(page.getByRole('menu')).toHaveCount(0);
+ await page.keyboard.press('Delete');await expect(page.getByRole('alertdialog')).toHaveCount(0);
+ await page.keyboard.press('End');await expect(page.getByRole('treeitem',{selected:true})).toContainText('Result 103');
+ await page.keyboard.press('Shift+F10');await expect(page.getByRole('menu')).toBeVisible();
+});
