@@ -83,6 +83,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
   const [pasteField, setPasteField] = useState<PointField>('x')
   const [skipPasteErrors, setSkipPasteErrors] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  const pasteOpener = useRef<HTMLElement|null>(null)
   const series=newSeriesDraft?undefined:project.series.find(item=>item.id===seriesId)
   const dataset = newSeriesDraft?undefined:project.datasets.find(item => item.id === (series?.datasetId??(seriesId.startsWith('dataset:')?seriesId.slice(8):'')))
   const unplotted=useMemo(()=>{const curves=seriesByDataset(project.series);return project.datasets.filter(d=>!curves.has(d.id))},[project.datasets,project.series])
@@ -210,8 +211,17 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     })
     setEditing(null)
   }
+  const closePaste = () => {
+    const opener=pasteOpener.current
+    pasteOpener.current=null
+    setPasteText(null)
+    requestAnimationFrame(()=>{
+      if(document.activeElement===document.body)(opener?.isConnected?opener:scroller.current)?.focus()
+    })
+  }
   const openPaste = (text: string) => {
     if (derived) { setError(t('table.derivedReadOnly')); return }
+    pasteOpener.current=document.activeElement instanceof HTMLElement&&document.activeElement!==document.body?document.activeElement:null
     setPasteRow(Math.max(0, points.findIndex(point => point.id === selected?.id)))
     setPasteField(editing?.field ?? selectedField)
     setPasteText(text)
@@ -255,7 +265,7 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
     if(created)setSeriesId(created)
     setNewSeriesDraft(false)
     setRowDraft(null)
-    setPasteText(null)
+    closePaste()
   }
   const cell = (pointId: string, field: PointField, value: number|undefined, index: number) => editing?.pointId === pointId && editing.field === field
     ? <input autoFocus aria-label={`${fieldName(field)} ${index + 1}`} value={editing.draft} spellCheck={false} onFocus={event => event.target.select()} onChange={event => setEditing(previous => previous ? { ...previous, draft: event.target.value } : null)} onBlur={commitEditing} onKeyDown={editKeys} />
@@ -286,8 +296,8 @@ export function DataTable({ project, onChange, t, onClose,onAddData,onProperties
       </tbody></table>
       {!points.length && !rowDraft&&<div className="data-empty"><strong>{t('table.emptyTitle')}</strong><p>{t('table.emptyHint')}</p><button type="button" onClick={()=>addRow()}>{t('table.firstPoint')}</button><button type="button" onClick={()=>openPaste('')}>{t('table.pasteValues')}</button></div>}
     </div>
-    {pasteText !== null && <Panel title={t('table.pastePreview')} t={t} role="dialog" className="paste-panel" fullPage onClose={()=>setPasteText(null)} footer={<div className="row"><button type="button" onClick={()=>setPasteText(null)}>{t('cancel')}</button><ActionButton type="button" className="primary" disabled={!canPaste} onClick={applyPaste}>{t('table.pasteApply')}</ActionButton></div>}>
-      <label className="field">{t('sourceText')}<textarea aria-label={t('sourceText')} value={pasteText} rows={4} onChange={event => { setPasteText(event.target.value); setSkipPasteErrors(false) }} /></label>
+    {pasteText !== null && <Panel title={t('table.pastePreview')} t={t} role="dialog" className="paste-panel" fullPage onClose={closePaste} onEscape={()=>{closePaste();return true}} footer={<div className="row"><button type="button" onClick={closePaste}>{t('cancel')}</button><ActionButton type="button" className="primary" disabled={!canPaste} onClick={applyPaste}>{t('table.pasteApply')}</ActionButton></div>}>
+      <label className="field">{t('sourceText')}<textarea autoFocus aria-label={t('sourceText')} value={pasteText} rows={4} onKeyDown={event=>{if(event.key==='Escape'&&!event.nativeEvent.isComposing&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey){event.preventDefault();event.stopPropagation();closePaste()}}} onChange={event => { setPasteText(event.target.value); setSkipPasteErrors(false) }} /></label>
       <div className="fields"><label className="field">{t('delimiter')}<select aria-label={t('delimiter')} value={pasteOptions.delimiter} onChange={event => { setPasteOptions(previous => ({ ...previous, delimiter: event.target.value as ParseOptions['delimiter'] })); setSkipPasteErrors(false) }}><option value="auto">{t('auto')}</option><option value="tab">{t('tab')}</option><option value="space">{t('space')}</option><option value=",">,</option><option value=";">;</option></select></label>
         <label className="field">{t('decimal')}<select aria-label={t('decimal')} value={pasteOptions.decimal} onChange={event => { setPasteOptions(previous => ({ ...previous, decimal: event.target.value as ParseOptions['decimal'] })); setSkipPasteErrors(false) }}><option value="auto">{t('auto')}</option><option value=".">.</option><option value=",">,</option></select></label>
         <label className="field">{t('table.pasteTarget')}<input type="number" min={1} max={points.length + 1} value={pasteRow + 1} onChange={event => setPasteRow(Math.max(0, Math.min(points.length, (Number(event.target.value) || 1) - 1)))} /></label>
