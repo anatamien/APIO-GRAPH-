@@ -22,19 +22,24 @@ async function parse(text:string,signal:AbortSignal):Promise<ParsedTable>{
 }
 
 export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'overlay'|'tabs',title:string,signal:AbortSignal){
- const graphs:ProjectDocument[]=[],failed:{name:string;reason:string}[]=[];
+ const graphs:ProjectDocument[]=[],failed:{name:string;reason:string;line?:number}[]=[];
  let combined=createProject();
  const curveNames=new Set<string>();
  const nextSuffix=new Map<string,number>();
  let sharedHeaders:string[]|undefined;
  for(const entry of files){
+  let line:number|undefined;
   signal.throwIfAborted();
   try{
    const file=await entry.read();
    if(!file)throw new Error('import.parseFailure');
    const table=await parse(decodeText(file.bytes),signal);
    if(table.ambiguous)throw new Error('import.ambiguous');
-   if(!table.rows.length||table.rows.length>1_000_000||table.diagnostics.some(d=>d.code==='column_count'||d.code.includes('quote'))||table.rows.some(r=>r.values[0]==null||r.values[1]==null))throw new Error('batchXY');
+   if(!table.rows.length||table.rows.length>1_000_000)throw new Error('batchXY');
+   const rowIssue=table.rows.find(r=>r.values[0]==null||r.values[1]==null);
+   const formatLine=table.diagnostics.reduce((first,d)=>d.code==='column_count'||d.code.includes('quote')?Math.min(first,d.line):first,Infinity);
+   const firstBadLine=Math.min(formatLine,rowIssue?.line??Infinity);
+   if(Number.isFinite(firstBadLine)){line=firstBadLine;throw new Error('batchXY')}
    const name=file.name.replace(/\.[^.]+$/,'')||file.name;
    const source=mode==='overlay'?combined:createProject();
    let curveName=name;
@@ -54,7 +59,7 @@ export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'over
     const labels=[table.headers[0]||'X',table.headers[1]||'Y'];
     sharedHeaders=sharedHeaders?.map((label,i)=>label.normalize()===labels[i].normalize()?label:['X','Y'][i])??labels;
    }else graphs.push(finish(next,name,table.headers));
-  }catch(e){signal.throwIfAborted();failed.push({name:entry.name,reason:e instanceof Error?e.message:String(e)})}
+  }catch(e){signal.throwIfAborted();failed.push({name:entry.name,reason:e instanceof Error?e.message:String(e),line})}
   // Give the UI a frame between files even when every file is small.
   await new Promise<void>(resolve=>setTimeout(resolve,0));
  }

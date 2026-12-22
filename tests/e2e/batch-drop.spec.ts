@@ -178,3 +178,23 @@ test('XY measurement files join a batch with TXT files',async({page})=>{
  expect(graph.datasets.map(d=>d.source.displayName)).toEqual(['standard.XY','run.txt']);
  expect(graph.datasets.map(d=>d.points.map(({x,y})=>[x,y]))).toEqual([[[1,2],[3,4]],[[5,6],[7,8]]]);
 });
+
+test('partial overlay reports the original line to fix in a skipped file',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible();
+ await page.evaluate(()=>{
+  const d=new DataTransfer();
+  d.items.add(new File(['X;Y\n1;2\n3;4'],'good.txt'));
+  d.items.add(new File(['# instrument report\nX;Y\n5;6\n7;broken\n9;10'],'repair.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'One graph',exact:true}).click();
+ const report=page.getByRole('dialog');
+ await expect(report).toContainText('Imported files: 1');
+ await expect(report).toContainText('repair.txt: Could not read all X/Y rows (line 4)');
+ await page.keyboard.press('Escape');
+ await expect(page.getByTestId('chart')).toHaveAttribute('data-raw-point-count','2');
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const g=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(g.datasets.map(d=>d.source.displayName)).toEqual(['good.txt']);
+ expect(Object.values((g.extensions.sourceRows as Record<string,Record<string,number>>)[g.datasets[0].id]).sort()).toEqual([2,3]);
+});

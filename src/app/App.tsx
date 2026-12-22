@@ -61,6 +61,7 @@ addTranslations({
  batchReading:['Читаем файлы','Reading files'],batchDone:['Импортировано файлов: {n}','Imported files: {n}'],
  batchNone:['Ни один файл не импортирован.','No files were imported.'],
  batchSkipped:['Не импортированы (можно открыть по одному):','Not imported (you can open these individually):'],
+ batchErrorLine:[' (строка {n})',' (line {n})'],
  batchXY:['Не удалось прочитать все строки X/Y','Could not read all X/Y rows'],
  batchTabLimit:['В проекте может быть не больше 100 вкладок. Выбери один график или освободи вкладки.','A workspace can hold up to 100 tabs. Choose one graph or close some tabs.'],
  batchMixed:['Таблицы и проекты нужно переносить отдельно.','Drop data files and projects separately.'],
@@ -226,7 +227,7 @@ export function App(){
     setNotice(failed.length?'':summary);
     if(failed.length){
      setOriginLoading(null);
-     await choose(summary+'\n'+t('batchSkipped')+'\n'+failed.map(({name,reason})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))).join('\n'),[{key:'cancel',text:t('close')}]);
+     await choose(summary+'\n'+t('batchSkipped')+'\n'+failed.map(({name,reason,line})=>name+': '+(reason==='batchXY'||reason.startsWith('import.')?t(reason):errorMessage(reason,t))+(line===undefined?'':t('batchErrorLine').replace('{n}',String(line)))).join('\n'),[{key:'cancel',text:t('close')}]);
     }
    }catch(e){if(!controller.signal.aborted)setError(String(e))}finally{setOriginLoading(null)}
   }finally{dropBusy.current=false}
