@@ -166,7 +166,11 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     for (const p of dataset?.points ?? []) { min = Math.min(min, p.x); max = Math.max(max, p.x); }
     return [min, max] as const;
   }, [dataset?.points]);
-  useEffect(() => { if (!editing&&!sourceOptions.some(([id])=>id===sourceId)) setSourceId(sourceOptions[0]?.[0] ?? ''); }, [sourceOptions, sourceId,editing]);
+  useEffect(() => {
+    if(editing||sourceOptions.some(([id])=>id===sourceId))return;
+    const next=sourceOptions[0]?.[0]??'';
+    if(next!==sourceId){setSourceId(next);setResultName('');}
+  }, [sourceOptions, sourceId,editing]);
   useEffect(() => {
     version.current++;
     client.current?.cancel();
@@ -257,7 +261,7 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
     {!editing&&<button type="button" className="file-picker" onClick={()=>onOperation('xrd-fit')}>{t('uiXrdNavigation')}</button>}
     <ParameterGroup title={t('source')}>
     {editing?<><p className="analysis-note">{t('data.edit')} · {t(kind)}</p><p>{t('source')}: {project.datasets.find(d=>d.id===editing.sourceDatasetIds[0])?.name}</p></>:<>
-    <Select layout="stack" label={t('sourceSeries')} value={sourceId} items={sourceOptions.length ? sourceOptions : [['', t('noData')]]} onChange={id=>{setSourceId(id);onSourcePicked?.(id)}} /></>}
+    <Select layout="stack" label={t('sourceSeries')} value={sourceId} items={sourceOptions.length ? sourceOptions : [['', t('noData')]]} onChange={id=>{if(id!==sourceId){setSourceId(id);setResultName('');onSourcePicked?.(id)}}} /></>}
     {series && <Check label={t('analysisSourceVisibility')} value={series.visible} onChange={visible => onChange('SetSeriesVisibility', p => ({ ...p, series: p.series.map(s => s.id === sourceId ? { ...s, visible } : s) }))} />}
     {dataset && <p className="analysis-note">{t('analysisSourceCount').replace('{n}', String(dataset.points.length))}</p>}
     </ParameterGroup><ParameterGroup title={t('uiParameters')}>

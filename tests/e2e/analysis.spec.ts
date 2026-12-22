@@ -320,3 +320,24 @@ test('same-named analysis sources are distinguishable and selecting the second u
   expect(result.calculations[0].sourceDatasetIds).toEqual([project.series[1].datasetId]);
   expect(result.calculations[0].summary).toMatchObject({a:expect.closeTo(7,12),b:expect.closeTo(2,12)});
 });
+
+test('switching the analysis source does not carry a previous source result name', async ({page})=>{
+  const first=addPairs(createProject(), [{x:0,y:1},{x:1,y:3},{x:2,y:5}], 'First scan');
+  const project=addPairs(first, [{x:0,y:2},{x:1,y:9},{x:2,y:16}], 'Second scan');
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles({name:'two-sources.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  const panel=await openAnalysis(page);
+  await calculate(panel);
+  const name=panel.locator('.legacy-analysis-preview input');
+  await name.fill('Old preview name');
+  const sources=panel.locator('select').filter({has:page.locator('option[value="'+project.series[1].id+'"]')});
+  await sources.selectOption(project.series[1].id);
+  await expect(name).toHaveCount(0);
+  await calculate(panel);
+  await expect(name).toHaveValue('');
+  await expect(name).toHaveAttribute('placeholder',/Second scan$/);
+  await panel.locator('.analysis-preview-actions .primary').click();
+  const result=await saved(page);
+  expect(result.calculations[0].sourceDatasetIds).toEqual([project.series[1].datasetId]);
+  expect(result.calculations[0].parameters.resultName).toMatch(/Second scan$/);
+});
