@@ -55,9 +55,9 @@ async function waitFor(label,check,limit=25000){
  }
  throw Error(label+' was not observed');
 }
-const runUi=async(app,stage)=>{
+const runUi=async(app,stage,destination)=>{
  const args=['-NoProfile','-NonInteractive','-STA','-File',uiScript,'-AppProcess',String(app.pid),'-Stage',stage];
- if(stage==='Export')args.push('-DialogScript',dialogScript,'-Destination',result);
+ if(destination)args.push('-DialogScript',dialogScript,'-Destination',destination);
  try{
   const {stdout}=await promisify(execFile)('powershell.exe',args,{timeout:90000,windowsHide:true,maxBuffer:4096});
   if(stdout.trim())console.log(stdout.trim());
@@ -68,15 +68,15 @@ const runUi=async(app,stage)=>{
   throw Error('Native UI Automation failed at '+stage+' (isolated runner)');
  }
 };
-async function startup(stage){
+async function startup(stage,project=path,destination){
  const profile=await mkdtemp(join(work,'isolated-webview-'));
- const app=spawn(binary,[path],{cwd:directory,windowsHide:false,stdio:'ignore',env:{
+ const app=spawn(binary,[project],{cwd:directory,windowsHide:false,stdio:'ignore',env:{
   ...process.env,WEBVIEW2_USER_DATA_FOLDER:profile,
  }});
  app.on('error',()=>{});
  await new Promise((yes,no)=>{app.once('spawn',yes);app.once('error',()=>no(Error('Packaged APIO was not launched')))});
  try{
-  await runUi(app,stage);
+  await runUi(app,stage,destination);
   return app;
  }catch(error){if(app.exitCode===null)app.kill();throw error}
 }
@@ -89,6 +89,22 @@ async function stop(app){
 async function readSaved(){return JSON.parse(await readFile(path,'utf8'))}
 let app;
 try{
+ const firstCopy=join(work,'native-save-as-first.aph'), reopenedCopy=join(work,'native-save-as-reopened.aph');
+ const originalRows=seed.datasets[0].points.map(p=>[p.x,p.y]);
+ const verifyCopy=async target=>{
+  await waitFor('New APH copy written through native Save dialog',()=>stat(target).then(s=>s.size>100,()=>false));
+  const saved=JSON.parse(await readFile(target,'utf8'));
+  assert.equal(saved.project.title,seed.project.title);
+  assert.deepEqual(saved.datasets.map(d=>d.points.map(p=>[p.x,p.y])),[originalRows]);
+ };
+ app=await startup('SaveAs',path,firstCopy);
+ await verifyCopy(firstCopy);
+ console.log('PASS: first native process opened the synthetic launch file and saved a new APH with exact rows');
+ await stop(app);app=undefined;
+ app=await startup('SaveAs',firstCopy,reopenedCopy);
+ await verifyCopy(reopenedCopy);
+ console.log('PASS: a second native process reopened and saved the first APH copy with exact rows');
+ await stop(app);app=undefined;
  app=await startup('Save');
  await waitFor('APH file saved through native app',async()=>{
   try{return (await readSaved()).datasets[0].points[0].y===42}catch{return false}
@@ -97,7 +113,7 @@ try{
  assert.deepEqual((await readSaved()).datasets[0].points.map(p=>[p.x,p.y]),expected);
  console.log('PASS: exact packaged PE opened and saved a synthetic APH with exact rows');
  await stop(app);app=undefined;
- app=await startup('Export');
+ app=await startup('Export',path,result);
  await waitFor('SVG file written by native export',()=>stat(result).then(s=>s.size>100,()=>false));
  const svg=await readFile(result,'utf8');
  assert.match(svg,/<svg(?:\s|>)/);assert.match(svg,/<\/svg>/);

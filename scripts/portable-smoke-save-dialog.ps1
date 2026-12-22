@@ -1,13 +1,14 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)][int] $AppProcess,
-  [Parameter(Mandatory)][string] $Destination
+  [Parameter(Mandatory)][string] $Destination,
+  [ValidateSet('.svg','.aph')][string] $Extension='.svg'
 )
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Runner-only dialog test' }
 $rootPath=[IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')+'\'
 $full=[IO.Path]::GetFullPath($Destination)
-if (-not $full.StartsWith($rootPath,[StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetExtension($full) -ne '.svg' -or (Test-Path -LiteralPath $full)) { throw 'Test destination must be a new SVG under RUNNER_TEMP' }
+if (-not $full.StartsWith($rootPath,[StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetExtension($full) -ne $Extension -or (Test-Path -LiteralPath $full)) { throw 'Test destination must be a new expected file under RUNNER_TEMP' }
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $ae=[System.Windows.Automation.AutomationElement]
 $scope=[System.Windows.Automation.TreeScope]
