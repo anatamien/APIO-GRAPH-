@@ -304,3 +304,19 @@ test('clearing either row bound uses the visible default when computing a result
   expect(result.calculations[0].parameters.rowRange).toEqual([1,3]);
   expect(result.calculations[0].summary).toMatchObject({a:expect.closeTo(2,12),b:expect.closeTo(1,12)});
 });
+
+test('same-named analysis sources are distinguishable and selecting the second uses only its data', async ({page})=>{
+  const first=addPairs(createProject(), [{x:0,y:1},{x:1,y:3},{x:2,y:5}], 'Scan');
+  const project=addPairs(first, [{x:0,y:2},{x:1,y:9},{x:2,y:16}], 'Scan');
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles({name:'same-name.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
+  const panel=await openAnalysis(page);
+  const sources=panel.locator('select').filter({has:page.locator('option[value="'+project.series[1].id+'"]')});
+  await expect(sources.locator('option')).toHaveText(['Scan (1)','Scan (2)']);
+  await sources.selectOption({label:'Scan (2)'});
+  await calculate(panel);
+  await panel.locator('.analysis-preview-actions .primary').click();
+  const result=await saved(page);
+  expect(result.calculations[0].sourceDatasetIds).toEqual([project.series[1].datasetId]);
+  expect(result.calculations[0].summary).toMatchObject({a:expect.closeTo(7,12),b:expect.closeTo(2,12)});
+});

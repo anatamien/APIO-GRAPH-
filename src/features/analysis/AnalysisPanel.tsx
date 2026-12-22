@@ -140,7 +140,25 @@ function LegacyAnalysisPanel({ project, onChange, t, onClose,sourceSeriesId,calc
   latest.current = project;
   const index=dependencyIndex(project);
   const sources = useMemo(() => project.series.filter(s => index.datasets.has(s.datasetId) && (!index.producers.has(s.datasetId)||index.producers.get(s.datasetId)?.status==='valid')), [project.series,index]);
-  const sourceOptions=useMemo(()=>{const curves=seriesByDataset(project.series);return [...sources.map(s=>[s.id,s.name] as [string,string]),...project.datasets.filter(d=>!curves.has(d.id)&&(!index.producers.has(d.id)||index.producers.get(d.id)?.status==='valid')).map(d=>[`dataset:${d.id}`,d.name] as [string,string])]},[sources,project.datasets,project.series,index]);
+  const sourceOptions=useMemo(()=>{
+    const curves=seriesByDataset(project.series);
+    const entries: [string,string][]=[
+      ...sources.map(s=>[s.id,s.name] as [string,string]),
+      ...project.datasets.filter(d=>!curves.has(d.id)&&(!index.producers.has(d.id)||index.producers.get(d.id)?.status==='valid')).map(d=>[`dataset:${d.id}`,d.name] as [string,string]),
+    ];
+    const counts=new Map<string,number>(), next=new Map<string,number>();
+    for(const [,name] of entries) counts.set(name,(counts.get(name)??0)+1);
+    const used=new Set(counts.keys());
+    return entries.map(([id,name]):[string,string]=>{
+      if(counts.get(name)===1)return [id,name];
+      let ordinal=next.get(name)??1;
+      let label=`${name} (${ordinal++})`;
+      while(used.has(label))label=`${name} (${ordinal++})`;
+      next.set(name,ordinal);
+      used.add(label);
+      return [id,label];
+    });
+  },[sources,project.datasets,project.series,index]);
   const series = sources.find(s => s.id === sourceId);
   const dataset = project.datasets.find(d => d.id === (series?.datasetId??sourceId.replace(/^dataset:/,'')));
   const bounds = useMemo(() => {
