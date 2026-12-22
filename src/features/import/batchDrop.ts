@@ -62,6 +62,7 @@ export async function buildDroppedGraphs(files:readonly DroppedFile[],mode:'over
  if(mode==='overlay'&&combined.datasets.length)graphs.push(finish(combined,title,sharedHeaders??[]));
  return {graphs,failed};
 }
+const axisLabel=(value:string|undefined,fallback:string)=>value&&Array.from(value).length<=500?value:fallback;
 function finish(graph:ProjectDocument,title:string,headers:string[]){
- return fitView({...graph,project:{...graph.project,title},axes:{x:{...graph.axes.x,label:headers[0]||'X'},y:{...graph.axes.y,label:headers[1]||'Y'}}});
+ return fitView({...graph,project:{...graph.project,title},axes:{x:{...graph.axes.x,label:axisLabel(headers[0],'X')},y:{...graph.axes.y,label:axisLabel(headers[1],'Y')}}});
 }

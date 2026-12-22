@@ -129,3 +129,20 @@ test('a second drop while choosing destination tells the user to retry without r
  await expect(dialog).toHaveCount(0);
  await expect(page.getByRole('tab')).toHaveCount(2);
 });
+
+test('one file with an oversized column title does not block valid separate tabs',async({page})=>{
+ await expect(page.locator('.app')).toBeVisible();
+ await page.evaluate(()=>{
+  const d=new DataTransfer();
+  d.items.add(new File(['X;Signal\n1;2\n3;4'],'good.txt'));
+  d.items.add(new File(['X;'+'.'.repeat(170)+'TooLong'.repeat(100)+'\n5;6\n7;8'],'long-header.txt'));
+  document.querySelector('.app')!.dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));
+ });
+ await page.getByRole('button',{name:'Separate tabs',exact:true}).click();
+ await expect(page.getByRole('tab',{name:'good',exact:true})).toBeVisible();
+ await expect(page.getByRole('tab',{name:'long-header',exact:true})).toBeVisible();
+ const pending=page.waitForEvent('download');await page.locator('header').getByRole('button',{name:'Save',exact:true}).click();
+ const saved=await downloadedGraph(await readFile((await (await pending).path())!)) as ProjectDocument;
+ expect(saved.axes.y.label).toBe('Y');
+ expect(saved.datasets[0].points.map(({x,y})=>[x,y])).toEqual([[5,6],[7,8]]);
+});
