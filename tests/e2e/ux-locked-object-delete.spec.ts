@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+import {addPairs,createProject,makeObject} from '../../src/domain/model';
+test('the object inspector protects locked annotations from deletion until unlocked',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('apio.settings',JSON.stringify({language:'en'})));
+ const p=addPairs(createProject(),[{x:0,y:0},{x:10,y:10}],'Source');
+ p.objects=[{...makeObject('text',[{mode:'data',x:3,y:4}],'Reference peak'),name:'Peak',locked:true}];
+ await page.goto('/');
+ await page.locator('input[type=file]').first().setInputFiles({name:'Locked.aph',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(p))});
+ await page.locator('header').getByRole('button',{name:'Graph properties',exact:true}).press('Enter');
+ await page.getByRole('button',{name:'Graph objects',exact:true}).press('Enter');
+ await page.getByRole('button',{name:'Properties: Peak',exact:true}).press('Enter');
+ const inspector=page.locator('.inspector');
+ const remove=inspector.getByRole('button',{name:'Delete',exact:true});
+ await expect(remove).toBeDisabled();
+ const object=page.locator('[data-object="'+p.objects[0].id+'"]');
+ await expect(object).toHaveCount(1);
+ await inspector.getByRole('checkbox',{name:'Lock',exact:true}).uncheck();
+ await expect(remove).toBeEnabled();
+ await remove.press('Enter');
+ await expect(object).toHaveCount(0);
+});
