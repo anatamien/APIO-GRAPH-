@@ -38,11 +38,18 @@ test('1.1 source editing invalidates only descendants, targeted worker recalcula
  const actions=await menu(page,p,`dataset:${p.datasets[0].id}`);await actions.getByRole('menuitem',{name:'Открыть таблицу',exact:true}).click();
  await expect(page.getByLabel('Серия / набор данных',{exact:true})).toHaveValue(p.series[0].id);await page.getByRole('button',{name:'Y 5: 19',exact:true}).dblclick();await page.getByLabel('Y 5',{exact:true}).fill('50');await page.getByLabel('Y 5',{exact:true}).press('Enter');
  const stale=await save(page);expect(stale.calculations.map(c=>c.status)).toEqual(['outdated','outdated','outdated','outdated','outdated','valid']);
+ await load(page,stale);
+ const reopened=await save(page);expect(reopened.calculations).toEqual(stale.calculations);expect(reopened.datasets).toEqual(stale.datasets);
+ await expect(page.locator(`[data-series="${p.series[3].id}"]`)).toHaveCount(0);
+ await expect(page.locator(`[data-series="${p.series[1].id}"]`)).toHaveCount(1);
  await openTree(page);await expect(await node(page,stale,`calculation:${p.calculations[1].id}`)).toContainText('Требует пересчета');
  await page.getByRole('button',{name:'Пересчитать устаревшие',exact:true}).click();await expect(page.getByRole('button',{name:'Пересчитать устаревшие',exact:true})).toHaveCount(0);
  const next=await save(page);expect(next.calculations.every(c=>c.status==='valid')).toBe(true);expect(next.series).toEqual(p.series);expect(next.viewport).toEqual(p.viewport);expect(next.datasets[1]).toEqual(p.datasets[1]);expect(next.datasets[3].points.map(p=>p.id)).toEqual(p.datasets[3].points.map(p=>p.id));
  const expected=calculatePreview('savitzky-golay',next.datasets[0].points,{window:5,degree:2});next.datasets[2].points.forEach((p,i)=>expect(p.y).toBeCloseTo(expected.points[i].y,12));
  await header(page,'Отменить').click();expect((await save(page)).calculations.map(c=>c.status)).toEqual(stale.calculations.map(c=>c.status));
+ const restored=await save(page);expect(restored.calculations).toEqual(stale.calculations);expect(restored.datasets).toEqual(stale.datasets);
+ await expect(page.locator(`[data-series="${p.series[3].id}"]`)).toHaveCount(0);
+ await expect(page.locator(`[data-series="${p.series[1].id}"]`)).toHaveCount(1);
 });
 test('1.1 existing SG parameters preview/cancel is read-only; Apply makes one reversible edit',async({page})=>{
  const p=fixture();await load(page,p);await openTree(page);
