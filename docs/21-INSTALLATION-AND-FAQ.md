@@ -8,6 +8,10 @@ The distribution target is Windows 10/11 x64. The published installer does not t
 
 Microsoft's WebView2 offline installer is included. Initial installation can run without internet access. End users do not need to download WebView2 separately or install Node.js, Rust, Visual Studio, CMake or a scientific runtime.
 
+## Run without installing
+
+Download the portable ZIP for Windows x64 from the [latest release](https://github.com/anatamien/APIO-GRAPH-/releases/latest). Extract the entire archive, then run `apio-graph.exe`. WebView2 Evergreen must already be installed. Preferences and recovery data still use your Windows profile.
+
 ## Installer signature and integrity
 
 The published Windows installer is not Authenticode-signed. Windows may show an unknown-publisher or SmartScreen prompt. Verify its SHA-256 against `SHA256SUMS.txt` from the same release. A checksum verifies file integrity and is not a publisher signature.

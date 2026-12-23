@@ -1,10 +1,14 @@
 # APIO GRAPH
 
-APIO GRAPH is a free, open-source scientific plotting editor and experimental data processing application for Windows. Import measurements, process signals, fit curves and prepare figures with editable labels, annotations and tables. Work stays on your computer, without an account or cloud service.
+APIO GRAPH turns experimental data into scientific plots and exports publication figures as SVG. Free, open source, and runs offline.
 
-[Download for Windows x64](https://github.com/anatamien/APIO-GRAPH-/releases/latest) · [User guide](docs/USER_GUIDE.md) · [Examples](docs/22-EXAMPLES.md) · [Русский](README.ru.md)
+[<img src="docs/images/download-windows.png" alt="Download for Windows" width="245" height="38">](https://github.com/anatamien/APIO-GRAPH-/releases/download/v1.5.4/APIO-GRAPH-1.5.4-windows-x64-offline-setup.exe)
 
-![Scientific plotting and editing in APIO GRAPH](docs/images/editor-light.png)
+[Portable ZIP](https://github.com/anatamien/APIO-GRAPH-/releases/download/v1.5.4/APIO-GRAPH-1.5.4-windows-x64-portable.zip) · [User guide](docs/USER_GUIDE.md) · [Русский](README.ru.md)
+
+![Twenty synthetic diffraction scans on a single plot in APIO GRAPH](docs/images/batch-import-example.png)
+
+**[Download the example: TXT + APH + SVG](examples/batch-import-example.zip).** Drop the 20 TXT files into the app and choose a single graph. The archive includes the saved APH project and exported SVG. The data are synthetic.
 
 ## Features
 
@@ -36,7 +40,7 @@ Open an `.aph` file in the application to inspect its data, calculations and for
 
 ## Installation and documentation
 
-Get the Windows 10/11 x64 installer from the [latest release](https://github.com/anatamien/APIO-GRAPH-/releases/latest). See [installation and FAQ](docs/21-INSTALLATION-AND-FAQ.md) for runtime, checksum and unsigned-installer details.
+Get the Windows 10/11 x64 installer or portable ZIP from the [latest release](https://github.com/anatamien/APIO-GRAPH-/releases/latest). See [installation and FAQ](docs/21-INSTALLATION-AND-FAQ.md) for runtime, checksum and unsigned-installer details.
 
 Read the [user guide](docs/USER_GUIDE.md) for the editing workflow and [development guide](docs/20-DEVELOPMENT.md) for source builds and checks. Changes are recorded in the [changelog](CHANGELOG.md). [Report an issue](https://github.com/anatamien/APIO-GRAPH-/issues/new/choose) or read [contributing](CONTRIBUTING.md) to help with the project.
 

@@ -1,10 +1,14 @@
 # APIO GRAPH
 
-APIO GRAPH — бесплатный редактор научных графиков с открытым исходным кодом и программа обработки экспериментальных данных для Windows. Импортируйте измерения, обрабатывайте сигналы, аппроксимируйте кривые и готовьте иллюстрации с редактируемыми подписями, аннотациями и таблицами. Работа выполняется на вашем компьютере, без регистрации и облачного сервера.
+APIO GRAPH строит научные графики из экспериментальных данных и экспортирует рисунки для статей в SVG. Бесплатно, с открытым кодом и без облака.
 
-[Скачать для Windows x64](https://github.com/anatamien/APIO-GRAPH-/releases/latest) · [Руководство](docs/USER_GUIDE.md) · [Примеры](docs/22-EXAMPLES.md) · [English](README.md)
+[<img src="docs/images/download-windows-ru.png" alt="Скачать для Windows" width="240" height="38">](https://github.com/anatamien/APIO-GRAPH-/releases/download/v1.5.4/APIO-GRAPH-1.5.4-windows-x64-offline-setup.exe)
 
-![Построение и редактирование научных графиков в APIO GRAPH](docs/images/editor-light.png)
+[ZIP без установки](https://github.com/anatamien/APIO-GRAPH-/releases/download/v1.5.4/APIO-GRAPH-1.5.4-windows-x64-portable.zip) · [Руководство](docs/USER_GUIDE.md) · [English](README.md)
+
+![20 синтетических дифрактограмм на одном графике в APIO GRAPH](docs/images/batch-import-example.png)
+
+**[Скачать пример: TXT + APH + SVG](examples/batch-import-example.zip).** Перетащите 20 TXT из архива в окно и выберите «Один график». В архиве также лежат готовый проект APH и экспорт SVG. Данные синтетические.
 
 ## Возможности
 
@@ -36,7 +40,7 @@ APIO GRAPH — бесплатный редактор научных график
 
 ## Установка и документация
 
-Скачайте установщик для Windows 10/11 x64 из [последнего выпуска](https://github.com/anatamien/APIO-GRAPH-/releases/latest). Сведения о среде выполнения, контрольной сумме и отсутствии подписи установщика вынесены в [установку и FAQ](docs/21-INSTALLATION-AND-FAQ.md).
+Скачайте установщик или ZIP без установки для Windows 10/11 x64 из [последнего выпуска](https://github.com/anatamien/APIO-GRAPH-/releases/latest). Сведения о среде выполнения, контрольной сумме и отсутствии подписи установщика вынесены в [установку и FAQ](docs/21-INSTALLATION-AND-FAQ.md).
 
 Порядок работы описан в [руководстве](docs/USER_GUIDE.md), сборка из исходников и проверки — в [документе для разработчиков](docs/20-DEVELOPMENT.md). История версий находится в [журнале изменений](CHANGELOG.md). Можно [сообщить об ошибке](https://github.com/anatamien/APIO-GRAPH-/issues/new/choose) или прочитать [правила участия](CONTRIBUTING.md).
 
